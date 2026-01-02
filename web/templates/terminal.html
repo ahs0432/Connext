@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ .title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #1a1a2e;
+        }
+        #terminal-container {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .terminal-header {
+            background: #16213e;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #0f3460;
+        }
+        .terminal-header h1 {
+            color: #e94560;
+            font-size: 1rem;
+            margin: 0;
+        }
+        .terminal-header .info {
+            color: #888;
+            font-size: 0.875rem;
+        }
+        .terminal-header .actions button {
+            background: #0f3460;
+            color: white;
+            border: none;
+            padding: 5px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .terminal-header .actions button:hover {
+            background: #e94560;
+        }
+        #terminal {
+            flex: 1;
+            padding: 10px;
+        }
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        .status-connected {
+            background: #4ade80;
+        }
+        .status-disconnected {
+            background: #f87171;
+        }
+        .status-connecting {
+            background: #fbbf24;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div id="terminal-container">
+        <div class="terminal-header">
+            <div class="flex items-center">
+                <span id="statusIndicator" class="status-indicator status-connecting"></span>
+                <h1>Connext</h1>
+            </div>
+            <div class="info" id="sessionInfo">연결 중...</div>
+            <div class="actions">
+                <button onclick="reconnect()">재연결</button>
+                <button onclick="window.close()">닫기</button>
+            </div>
+        </div>
+        <div id="terminal"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-web-links@0.9.0/lib/xterm-addon-web-links.min.js"></script>
+    <script>
+        const sessionId = '{{ .sessionId }}';
+        const token = localStorage.getItem('token');
+        let terminal;
+        let ws;
+        let fitAddon;
+        let reconnectAttempts = 0;
+        const maxReconnectAttempts = 5;
+
+        function initTerminal() {
+            terminal = new Terminal({
+                cursorBlink: true,
+                fontSize: 14,
+                fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+                theme: {
+                    background: '#1a1a2e',
+                    foreground: '#e8e8e8',
+                    cursor: '#e94560',
+                    cursorAccent: '#1a1a2e',
+                    selection: 'rgba(233, 69, 96, 0.3)',
+                    black: '#1a1a2e',
+                    red: '#e94560',
+                    green: '#4ade80',
+                    yellow: '#fbbf24',
+                    blue: '#3b82f6',
+                    magenta: '#a855f7',
+                    cyan: '#22d3ee',
+                    white: '#e8e8e8',
+                },
+                allowTransparency: true,
+                scrollback: 10000,
+            });
+
+            fitAddon = new FitAddon.FitAddon();
+            terminal.loadAddon(fitAddon);
+            
+            const webLinksAddon = new WebLinksAddon.WebLinksAddon();
+            terminal.loadAddon(webLinksAddon);
+
+            terminal.open(document.getElementById('terminal'));
+            fitAddon.fit();
+
+            // Handle resize
+            window.addEventListener('resize', () => {
+                fitAddon.fit();
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        type: 'resize',
+                        cols: terminal.cols,
+                        rows: terminal.rows
+                    }));
+                }
+            });
+
+            // Handle input
+            terminal.onData(data => {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        type: 'input',
+                        data: data
+                    }));
+                }
+            });
+
+            connectWebSocket();
+        }
+
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws/terminal/${sessionId}?token=${token}`;
+
+            updateStatus('connecting');
+            terminal.writeln('\r\n\x1b[33m연결 중...\x1b[0m\r\n');
+
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                updateStatus('connected');
+                reconnectAttempts = 0;
+                terminal.writeln('\x1b[32m연결됨!\x1b[0m\r\n');
+                
+                // Send initial resize
+                ws.send(JSON.stringify({
+                    type: 'resize',
+                    cols: terminal.cols,
+                    rows: terminal.rows
+                }));
+
+                // Start ping interval
+                setInterval(() => {
+                    if (ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ type: 'ping' }));
+                    }
+                }, 30000);
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    switch (msg.type) {
+                        case 'output':
+                            terminal.write(msg.data);
+                            break;
+                        case 'error':
+                            terminal.writeln(`\r\n\x1b[31m오류: ${msg.data}\x1b[0m\r\n`);
+                            break;
+                        case 'pong':
+                            // Ignore pong messages
+                            break;
+                    }
+                } catch (e) {
+                    terminal.write(event.data);
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                terminal.writeln('\r\n\x1b[31mWebSocket 오류 발생\x1b[0m\r\n');
+            };
+
+            ws.onclose = (event) => {
+                updateStatus('disconnected');
+                terminal.writeln('\r\n\x1b[31m연결이 끊어졌습니다.\x1b[0m\r\n');
+                
+                if (reconnectAttempts < maxReconnectAttempts) {
+                    reconnectAttempts++;
+                    terminal.writeln(`\x1b[33m${5}초 후 재연결 시도... (${reconnectAttempts}/${maxReconnectAttempts})\x1b[0m\r\n`);
+                    setTimeout(connectWebSocket, 5000);
+                }
+            };
+        }
+
+        function updateStatus(status) {
+            const indicator = document.getElementById('statusIndicator');
+            const info = document.getElementById('sessionInfo');
+            
+            indicator.className = 'status-indicator';
+            
+            switch (status) {
+                case 'connected':
+                    indicator.classList.add('status-connected');
+                    info.textContent = '연결됨';
+                    break;
+                case 'disconnected':
+                    indicator.classList.add('status-disconnected');
+                    info.textContent = '연결 끊김';
+                    break;
+                case 'connecting':
+                    indicator.classList.add('status-connecting');
+                    info.textContent = '연결 중...';
+                    break;
+            }
+        }
+
+        function reconnect() {
+            if (ws) {
+                ws.close();
+            }
+            reconnectAttempts = 0;
+            connectWebSocket();
+        }
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', initTerminal);
+    </script>
+</body>
+</html>

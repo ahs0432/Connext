@@ -1,0 +1,3101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ .title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .sidebar {
+            width: 250px;
+            transition: all 0.3s;
+        }
+        .main-content {
+            margin-left: 250px;
+            transition: all 0.3s;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <!-- Sidebar -->
+    <div class="sidebar fixed top-0 left-0 h-full bg-gray-800 text-white shadow-lg z-10">
+        <div class="p-4 border-b border-gray-700">
+            <h1 class="text-xl font-bold">Terminal Master</h1>
+        </div>
+        
+        <nav class="mt-4" id="sidebarNav">
+            <a href="#" onclick="showSection('servers')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="servers" data-permission="ssh:read">
+                <i class="fas fa-server mr-3"></i> 서버
+            </a>
+            <a href="#" onclick="showSection('sessions')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="sessions" data-permission="ssh:read">
+                <i class="fas fa-terminal mr-3"></i> 세션
+            </a>
+            <a href="#" onclick="showSection('recordings')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="recordings" data-permission="ssh:read">
+                <i class="fas fa-video mr-3"></i> 세션 녹화
+            </a>
+            <a href="#" onclick="showSection('globalCredentials')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="globalCredentials" data-permission="ssh:write">
+                <i class="fas fa-key mr-3"></i> 전역 자격증명
+            </a>
+            <a href="#" onclick="showSection('users')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="users" data-permission="users:read">
+                <i class="fas fa-users mr-3"></i> 사용자
+            </a>
+            <a href="#" onclick="showSection('roles')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="roles" data-permission="roles:admin">
+                <i class="fas fa-user-shield mr-3"></i> 역할 관리
+            </a>
+            <a href="#" onclick="showSection('userGroups')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="userGroups" data-permission="users:admin">
+                <i class="fas fa-users-cog mr-3"></i> 사용자 그룹
+            </a>
+            <a href="#" onclick="showSection('serverGroups')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="serverGroups" data-permission="ssh:write">
+                <i class="fas fa-server mr-3"></i> 서버 그룹
+            </a>
+            <a href="#" onclick="showSection('serverAccess')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="serverAccess" data-permission="ssh:admin">
+                <i class="fas fa-lock mr-3"></i> 서버 접근 권한
+            </a>
+            <a href="#" onclick="showSection('credentialGroups')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="credentialGroups" data-permission="ssh:admin">
+                <i class="fas fa-key mr-3"></i> 자격 증명 그룹
+            </a>
+            <a href="#" onclick="showSection('credentialAccess')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="credentialAccess" data-permission="ssh:admin">
+                <i class="fas fa-shield-alt mr-3"></i> 자격 증명 접근
+            </a>
+            <a href="#" onclick="showSection('audit')" class="nav-link block px-4 py-3 hover:bg-gray-700 transition" data-section="audit" data-permission="audit:read">
+                <i class="fas fa-history mr-3"></i> 감사 로그
+            </a>
+        </nav>
+        
+        <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-700">
+            <div class="flex items-center justify-between">
+                <span id="currentUser" class="text-sm"></span>
+                <button onclick="logout()" class="text-gray-400 hover:text-white">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content min-h-screen">
+        <!-- Header -->
+        <header class="bg-white shadow-sm px-6 py-4">
+            <div class="flex justify-between items-center">
+                <h2 id="pageTitle" class="text-xl font-semibold text-gray-800">서버</h2>
+                <div class="flex items-center space-x-4">
+                    <button onclick="refreshData()" class="text-gray-600 hover:text-gray-800">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Content -->
+        <main class="p-6">
+            <!-- Servers Section -->
+            <section id="servers-section" class="section">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-medium">SSH 서버 목록</h3>
+                    <button onclick="showAddServerModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>서버 추가
+                    </button>
+                </div>
+                <div id="serversList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Server cards will be loaded here -->
+                </div>
+            </section>
+
+            <!-- Sessions Section -->
+            <section id="sessions-section" class="section hidden">
+                <h3 class="text-lg font-medium mb-6">활성 세션</h3>
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">사용자</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">대상</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">시작 시간</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">상태</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sessionsList" class="bg-white divide-y divide-gray-200">
+                            <!-- Sessions will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Users Section -->
+            <section id="users-section" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-medium">사용자 관리</h3>
+                    <button onclick="showAddUserModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>사용자 추가
+                    </button>
+                </div>
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">사용자명</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">이메일</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">역할</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">상태</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersList" class="bg-white divide-y divide-gray-200">
+                            <!-- Users will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Roles Section -->
+            <section id="roles-section" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-medium">역할 관리</h3>
+                    <button onclick="showAddRoleModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>역할 추가
+                    </button>
+                </div>
+                <p class="text-gray-600 mb-4">역할을 생성하고 권한을 관리합니다. 사용자에게 역할을 할당하여 접근 권한을 제어할 수 있습니다.</p>
+                
+                <!-- Available Resources Info -->
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                    <h4 class="font-medium text-blue-800 mb-2"><i class="fas fa-info-circle mr-2"></i>사용 가능한 리소스 및 액션</h4>
+                    <div class="grid grid-cols-2 gap-4 text-sm text-blue-700">
+                        <div>
+                            <strong>리소스:</strong> ssh, users, roles, sessions, audit, recordings
+                        </div>
+                        <div>
+                            <strong>액션:</strong> read, write, delete, admin, connect, terminate
+                        </div>
+                    </div>
+                    <p class="mt-2 text-xs text-blue-600">* 를 사용하면 모든 리소스/액션에 접근 가능합니다.</p>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">역할 이름</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">설명</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">권한</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rolesList" class="bg-white divide-y divide-gray-200">
+                            <!-- Roles will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Global Credentials Section -->
+            <section id="globalCredentials-section" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-medium">전역 자격증명</h3>
+                    <button onclick="showAddGlobalCredentialModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>자격증명 추가
+                    </button>
+                </div>
+                <p class="text-gray-600 mb-4">전역 자격증명은 모든 서버에서 재사용할 수 있습니다.</p>
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">이름</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">사용자명</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">인증 방식</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">설명</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">생성일</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="globalCredentialsList" class="bg-white divide-y divide-gray-200">
+                            <!-- Global credentials will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Recordings Section -->
+            <section id="recordings-section" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-medium">세션 녹화</h3>
+                    <button onclick="refreshData()" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition">
+                        <i class="fas fa-sync-alt mr-2"></i>새로고침
+                    </button>
+                </div>
+                <p class="text-gray-600 mb-4">SSH 세션은 자동으로 녹화됩니다. 녹화된 세션을 재생하여 활동을 검토할 수 있습니다.</p>
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">대상 서버</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">사용자</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">시작 시간</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">길이</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">상태</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recordingsList" class="bg-white divide-y divide-gray-200">
+                            <!-- Recordings will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- User Groups Section -->
+            <section id="userGroups-section" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-medium">사용자 그룹</h3>
+                    <button onclick="showAddUserGroupModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>그룹 추가
+                    </button>
+                </div>
+                <p class="text-gray-600 mb-4">사용자들을 그룹으로 묶어 서버 접근 권한을 효율적으로 관리할 수 있습니다.</p>
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">그룹 이름</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">설명</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">멤버</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userGroupsList" class="bg-white divide-y divide-gray-200">
+                            <!-- User groups will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Server Groups Section -->
+            <section id="serverGroups-section" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-medium">서버 그룹</h3>
+                    <button onclick="showAddServerGroupModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>그룹 추가
+                    </button>
+                </div>
+                <p class="text-gray-600 mb-4">서버들을 그룹으로 묶어 접근 권한을 일괄 관리할 수 있습니다.</p>
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">그룹 이름</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">설명</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">서버</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="serverGroupsList" class="bg-white divide-y divide-gray-200">
+                            <!-- Server groups will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Server Access Section -->
+            <section id="serverAccess-section" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-medium">서버 접근 권한</h3>
+                    <button onclick="showAddServerAccessModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>접근 권한 추가
+                    </button>
+                </div>
+                <p class="text-gray-600 mb-4">사용자 또는 사용자 그룹에게 특정 서버 또는 서버 그룹에 대한 접근 권한을 부여합니다.</p>
+                
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                    <h4 class="font-medium text-blue-800 mb-2"><i class="fas fa-info-circle mr-2"></i>접근 권한 설정 방법</h4>
+                    <div class="text-sm text-blue-700">
+                        <ul class="list-disc list-inside space-y-1">
+                            <li><strong>대상 사용자:</strong> 개별 사용자 또는 사용자 그룹을 선택</li>
+                            <li><strong>대상 서버:</strong> 개별 서버 또는 서버 그룹을 선택</li>
+                            <li><strong>권한:</strong> 연결, 업로드, 다운로드 권한 개별 설정</li>
+                            <li><strong>유효 기간:</strong> 시간 제한 접근 권한 설정 가능</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">규칙 이름</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">대상 사용자</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">대상 서버</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">권한</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">상태</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="serverAccessList" class="bg-white divide-y divide-gray-200">
+                            <!-- Server access rules will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Credential Groups Section -->
+            <section id="credentialGroups-section" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-medium">자격 증명 그룹</h3>
+                    <button onclick="showAddCredentialGroupModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>그룹 추가
+                    </button>
+                </div>
+                <p class="text-gray-600 mb-4">SSH 키와 비밀번호 등 자격 증명을 그룹으로 관리합니다.</p>
+                
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">그룹 이름</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">설명</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">자격 증명 수</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="credentialGroupsList" class="bg-white divide-y divide-gray-200">
+                            <!-- Credential groups will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Credential Access Section -->
+            <section id="credentialAccess-section" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-medium">자격 증명 접근 권한</h3>
+                    <button onclick="showAddCredentialAccessModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>접근 규칙 추가
+                    </button>
+                </div>
+                <p class="text-gray-600 mb-4">사용자 또는 사용자 그룹에게 특정 자격 증명(SSH 키, 비밀번호)에 대한 접근 권한을 부여합니다.</p>
+                
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                    <h4 class="font-medium text-blue-800 mb-2"><i class="fas fa-info-circle mr-2"></i>자격 증명 접근 권한 설정</h4>
+                    <div class="text-sm text-blue-700">
+                        <ul class="list-disc list-inside space-y-1">
+                            <li><strong>사용 권한:</strong> 자격 증명을 사용하여 SSH 연결 가능</li>
+                            <li><strong>조회 권한:</strong> 자격 증명 정보 열람 가능 (실제 키/비밀번호는 숨김)</li>
+                            <li><strong>관리 권한:</strong> 자격 증명 수정/삭제 가능</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">규칙 이름</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">대상 사용자</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">대상 자격 증명</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">권한</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">상태</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="credentialAccessList" class="bg-white divide-y divide-gray-200">
+                            <!-- Credential access rules will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Audit Section -->
+            <section id="audit-section" class="section hidden">
+                <h3 class="text-lg font-medium mb-6">감사 로그</h3>
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">시간</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">이벤트</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">사용자</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">리소스</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">상태</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auditList" class="bg-white divide-y divide-gray-200">
+                            <!-- Audit events will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Add Server Modal -->
+    <div id="addServerModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-96">
+            <h3 class="text-lg font-medium mb-4">서버 추가</h3>
+            <form id="addServerForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">서버 이름</label>
+                    <input type="text" id="serverName" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">호스트명</label>
+                    <input type="text" id="serverHostname" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">포트</label>
+                    <input type="number" id="serverPort" value="22" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">설명</label>
+                    <textarea id="serverDescription" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"></textarea>
+                </div>
+                <div class="flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal('addServerModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">추가</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Connect Modal -->
+    <div id="connectModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[480px] max-h-[90vh] overflow-y-auto">
+            <h3 class="text-lg font-medium mb-4">SSH 연결</h3>
+            <form id="connectForm" class="space-y-4">
+                <input type="hidden" id="connectTargetId">
+                
+                <!-- Global Credentials -->
+                <div id="globalCredentialsSection" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        <i class="fas fa-globe mr-1"></i>전역 자격증명
+                    </label>
+                    <select id="globalCredential" onchange="selectGlobalCredential()" class="block w-full px-3 py-2 border border-gray-300 rounded-md mb-2">
+                        <option value="">-- 전역 자격증명 사용 안함 --</option>
+                    </select>
+                </div>
+                
+                <!-- Saved Credentials -->
+                <div id="savedCredentialsSection" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        <i class="fas fa-server mr-1"></i>서버별 저장된 자격증명
+                    </label>
+                    <select id="savedCredential" onchange="selectSavedCredential()" class="block w-full px-3 py-2 border border-gray-300 rounded-md mb-2">
+                        <option value="">-- 새 자격증명 입력 --</option>
+                    </select>
+                </div>
+                
+                <div id="newCredentialSection">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">SSH 사용자명</label>
+                        <input type="text" id="sshUsername" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    
+                    <!-- Auth Type Selection -->
+                    <div class="mt-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">인증 방식</label>
+                        <div class="flex space-x-4">
+                            <label class="flex items-center">
+                                <input type="radio" name="authType" value="password" checked onchange="toggleAuthType('password')" class="mr-2">
+                                <span class="text-sm">비밀번호</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="radio" name="authType" value="key" onchange="toggleAuthType('key')" class="mr-2">
+                                <span class="text-sm">SSH 키</span>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <!-- Password Auth -->
+                    <div id="passwordAuthSection" class="mt-4">
+                        <label class="block text-sm font-medium text-gray-700">SSH 비밀번호</label>
+                        <input type="password" id="sshPassword" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    
+                    <!-- Key Auth -->
+                    <div id="keyAuthSection" class="hidden mt-4 space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">개인 키 (Private Key)</label>
+                            <textarea id="sshPrivateKey" rows="6" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;...&#10;-----END OPENSSH PRIVATE KEY-----" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-xs"></textarea>
+                            <p class="mt-1 text-xs text-gray-500">또는 파일을 선택하세요:</p>
+                            <input type="file" id="sshKeyFile" accept=".pem,.key,.pub" onchange="loadKeyFile(event)" class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">키 암호 (Passphrase) - 선택사항</label>
+                            <input type="password" id="sshPassphrase" placeholder="키에 암호가 설정된 경우 입력" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                        </div>
+                    </div>
+                    
+                    <!-- Save Credential Checkbox -->
+                    <div class="mt-4">
+                        <label class="flex items-center">
+                            <input type="checkbox" id="saveCredential" class="mr-2">
+                            <span class="text-sm text-gray-700">이 자격증명 저장하기</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="flex justify-end space-x-3 mt-4">
+                    <button type="button" onclick="closeModal('connectModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700">연결</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Credentials Modal -->
+    <div id="credentialsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[520px]">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-medium">저장된 자격증명 - <span id="credServerName"></span></h3>
+                <button onclick="closeModal('credentialsModal')" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <input type="hidden" id="credTargetId">
+            
+            <div id="credentialsList" class="space-y-3 max-h-80 overflow-y-auto">
+                <!-- Credentials will be loaded here -->
+            </div>
+            
+            <div class="mt-4 pt-4 border-t">
+                <button onclick="showAddCredentialForm()" id="addCredBtn" class="w-full py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-500 hover:border-indigo-500 hover:text-indigo-500 transition">
+                    <i class="fas fa-plus mr-2"></i>새 자격증명 추가
+                </button>
+                
+                <!-- Add Credential Form (hidden by default) -->
+                <div id="addCredentialForm" class="hidden mt-4 p-4 bg-gray-50 rounded-lg">
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">SSH 사용자명</label>
+                            <input type="text" id="newCredUsername" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">인증 방식</label>
+                            <select id="newCredAuthType" onchange="toggleNewCredAuthType()" class="block w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+                                <option value="password">비밀번호</option>
+                                <option value="key">SSH 키</option>
+                            </select>
+                        </div>
+                        <div id="newCredPasswordSection">
+                            <label class="block text-sm font-medium text-gray-700">비밀번호</label>
+                            <input type="password" id="newCredPassword" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+                        </div>
+                        <div id="newCredKeySection" class="hidden">
+                            <label class="block text-sm font-medium text-gray-700">개인 키</label>
+                            <textarea id="newCredPrivateKey" rows="4" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-xs"></textarea>
+                            <input type="file" id="newCredKeyFile" accept=".pem,.key" onchange="loadNewCredKeyFile(event)" class="mt-1 text-sm">
+                        </div>
+                        <div class="flex justify-end space-x-2">
+                            <button type="button" onclick="hideAddCredentialForm()" class="px-3 py-1 text-sm border rounded hover:bg-gray-100">취소</button>
+                            <button type="button" onclick="saveNewCredential()" class="px-3 py-1 text-sm bg-indigo-600 text-white rounded hover:bg-indigo-700">저장</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add User Modal -->
+    <div id="addUserModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[450px]">
+            <h3 class="text-lg font-medium mb-4">사용자 추가</h3>
+            <form id="addUserForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">사용자명</label>
+                    <input type="text" id="newUsername" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">이메일</label>
+                    <input type="email" id="newEmail" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">비밀번호</label>
+                    <input type="password" id="newPassword" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">역할 선택</label>
+                    <div id="newUserRolesCheckboxes" class="space-y-2 max-h-[150px] overflow-y-auto border rounded-md p-3 bg-gray-50">
+                        <!-- Role checkboxes will be loaded here -->
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">최소 하나의 역할을 선택하세요.</p>
+                </div>
+                <div class="flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal('addUserModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">추가</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Global Credential Modal -->
+    <div id="addGlobalCredentialModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[480px]">
+            <h3 class="text-lg font-medium mb-4">전역 자격증명 추가</h3>
+            <form id="addGlobalCredentialForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">자격증명 이름</label>
+                    <input type="text" id="globalCredName" required placeholder="예: AWS Production Key" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">SSH 사용자명</label>
+                    <input type="text" id="globalCredUsername" required placeholder="예: ec2-user, ubuntu, root" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">인증 방식</label>
+                    <select id="globalCredAuthType" onchange="toggleGlobalCredAuthType()" class="block w-full px-3 py-2 border border-gray-300 rounded-md">
+                        <option value="password">비밀번호</option>
+                        <option value="key">SSH 키</option>
+                    </select>
+                </div>
+                <div id="globalCredPasswordSection">
+                    <label class="block text-sm font-medium text-gray-700">비밀번호</label>
+                    <input type="password" id="globalCredPassword" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div id="globalCredKeySection" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700">개인 키 (Private Key)</label>
+                    <textarea id="globalCredPrivateKey" rows="6" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;...&#10;-----END OPENSSH PRIVATE KEY-----" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-xs"></textarea>
+                    <p class="mt-1 text-xs text-gray-500">또는 파일을 선택하세요:</p>
+                    <input type="file" id="globalCredKeyFile" accept=".pem,.key" onchange="loadGlobalCredKeyFile(event)" class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">설명 (선택)</label>
+                    <textarea id="globalCredDescription" rows="2" placeholder="이 자격증명에 대한 설명" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"></textarea>
+                </div>
+                <div class="flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal('addGlobalCredentialModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">추가</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add/Edit Role Modal -->
+    <div id="roleModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[600px] max-h-[90vh] overflow-y-auto">
+            <h3 id="roleModalTitle" class="text-lg font-medium mb-4">역할 추가</h3>
+            <form id="roleForm" class="space-y-4">
+                <input type="hidden" id="roleEditMode" value="add">
+                <input type="hidden" id="roleOriginalName" value="">
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">역할 이름</label>
+                    <input type="text" id="roleName" required placeholder="예: developer" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    <p class="mt-1 text-xs text-gray-500">영문 소문자, 숫자, 하이픈만 사용 가능</p>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">설명</label>
+                    <input type="text" id="roleDescription" placeholder="역할에 대한 설명" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">권한 설정</label>
+                    <div id="permissionsList" class="space-y-3 max-h-[300px] overflow-y-auto border rounded-md p-3 bg-gray-50">
+                        <!-- Permissions will be added here -->
+                    </div>
+                    <button type="button" onclick="addPermissionRow()" class="mt-2 text-sm text-indigo-600 hover:text-indigo-800">
+                        <i class="fas fa-plus mr-1"></i>권한 추가
+                    </button>
+                </div>
+                
+                <div class="flex justify-end space-x-3 pt-4 border-t">
+                    <button type="button" onclick="closeModal('roleModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit User Roles Modal -->
+    <div id="editUserRolesModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[450px]">
+            <h3 class="text-lg font-medium mb-4">사용자 역할 수정</h3>
+            <form id="editUserRolesForm" class="space-y-4">
+                <input type="hidden" id="editUserRolesUserId" value="">
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">사용자</label>
+                    <p id="editUserRolesUsername" class="text-lg font-medium text-gray-900"></p>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">역할 선택</label>
+                    <div id="userRolesCheckboxes" class="space-y-2 max-h-[200px] overflow-y-auto border rounded-md p-3 bg-gray-50">
+                        <!-- Role checkboxes will be loaded here -->
+                    </div>
+                </div>
+                
+                <div class="flex justify-end space-x-3 pt-4 border-t">
+                    <button type="button" onclick="closeModal('editUserRolesModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Change User Password Modal -->
+    <div id="changePasswordModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[400px]">
+            <h3 class="text-lg font-medium mb-4">비밀번호 변경</h3>
+            <form id="changePasswordForm" class="space-y-4">
+                <input type="hidden" id="changePasswordUserId" value="">
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">사용자</label>
+                    <p id="changePasswordUsername" class="text-lg font-medium text-gray-900"></p>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">새 비밀번호</label>
+                    <input type="password" id="newPassword" required minlength="6" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">새 비밀번호 확인</label>
+                    <input type="password" id="confirmPassword" required minlength="6" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                
+                <div class="flex justify-end space-x-3 pt-4 border-t">
+                    <button type="button" onclick="closeModal('changePasswordModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">변경</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- User Group Modal -->
+    <div id="userGroupModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[500px] max-h-[90vh] overflow-y-auto">
+            <h3 id="userGroupModalTitle" class="text-lg font-medium mb-4">사용자 그룹 추가</h3>
+            <form id="userGroupForm" class="space-y-4">
+                <input type="hidden" id="userGroupId" value="">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">그룹 이름</label>
+                    <input type="text" id="userGroupName" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">설명</label>
+                    <textarea id="userGroupDescription" rows="2" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">멤버 선택</label>
+                    <div id="userGroupMembersCheckboxes" class="space-y-2 max-h-[200px] overflow-y-auto border rounded-md p-3 bg-gray-50">
+                        <!-- User checkboxes will be loaded here -->
+                    </div>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4 border-t">
+                    <button type="button" onclick="closeModal('userGroupModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Server Group Modal -->
+    <div id="serverGroupModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[500px] max-h-[90vh] overflow-y-auto">
+            <h3 id="serverGroupModalTitle" class="text-lg font-medium mb-4">서버 그룹 추가</h3>
+            <form id="serverGroupForm" class="space-y-4">
+                <input type="hidden" id="serverGroupId" value="">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">그룹 이름</label>
+                    <input type="text" id="serverGroupName" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">설명</label>
+                    <textarea id="serverGroupDescription" rows="2" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">서버 선택</label>
+                    <div id="serverGroupServersCheckboxes" class="space-y-2 max-h-[200px] overflow-y-auto border rounded-md p-3 bg-gray-50">
+                        <!-- Server checkboxes will be loaded here -->
+                    </div>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4 border-t">
+                    <button type="button" onclick="closeModal('serverGroupModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Server Access Modal -->
+    <div id="serverAccessModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[700px] max-h-[90vh] overflow-y-auto">
+            <h3 id="serverAccessModalTitle" class="text-lg font-medium mb-4">서버 접근 권한 추가</h3>
+            <form id="serverAccessForm" class="space-y-4">
+                <input type="hidden" id="serverAccessId" value="">
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">규칙 이름</label>
+                        <input type="text" id="serverAccessName" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div class="flex items-center">
+                        <label class="flex items-center cursor-pointer mt-6">
+                            <input type="checkbox" id="serverAccessIsActive" checked class="rounded text-indigo-600 mr-2">
+                            <span class="text-sm font-medium text-gray-700">활성화</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">설명</label>
+                    <textarea id="serverAccessDescription" rows="2" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"></textarea>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- User Selection -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">대상 사용자</label>
+                        <div class="border rounded-md p-3 bg-gray-50 max-h-[150px] overflow-y-auto">
+                            <div class="mb-2 pb-2 border-b">
+                                <span class="text-xs text-gray-500 font-medium">개별 사용자</span>
+                            </div>
+                            <div id="accessUserCheckboxes" class="space-y-1">
+                                <!-- User checkboxes -->
+                            </div>
+                            <div class="mt-2 pt-2 border-t">
+                                <span class="text-xs text-gray-500 font-medium">사용자 그룹</span>
+                            </div>
+                            <div id="accessUserGroupCheckboxes" class="space-y-1 mt-1">
+                                <!-- User group checkboxes -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Server Selection -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">대상 서버</label>
+                        <div class="border rounded-md p-3 bg-gray-50 max-h-[150px] overflow-y-auto">
+                            <div class="mb-2 pb-2 border-b">
+                                <span class="text-xs text-gray-500 font-medium">개별 서버</span>
+                            </div>
+                            <div id="accessServerCheckboxes" class="space-y-1">
+                                <!-- Server checkboxes -->
+                            </div>
+                            <div class="mt-2 pt-2 border-t">
+                                <span class="text-xs text-gray-500 font-medium">서버 그룹</span>
+                            </div>
+                            <div id="accessServerGroupCheckboxes" class="space-y-1 mt-1">
+                                <!-- Server group checkboxes -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">권한</label>
+                    <div class="flex space-x-6">
+                        <label class="flex items-center cursor-pointer">
+                            <input type="checkbox" id="accessCanConnect" checked class="rounded text-indigo-600 mr-2">
+                            <span class="text-sm">연결</span>
+                        </label>
+                        <label class="flex items-center cursor-pointer">
+                            <input type="checkbox" id="accessCanUpload" class="rounded text-indigo-600 mr-2">
+                            <span class="text-sm">업로드</span>
+                        </label>
+                        <label class="flex items-center cursor-pointer">
+                            <input type="checkbox" id="accessCanDownload" class="rounded text-indigo-600 mr-2">
+                            <span class="text-sm">다운로드</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">유효 시작일 (선택)</label>
+                        <input type="datetime-local" id="accessValidFrom" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">유효 종료일 (선택)</label>
+                        <input type="datetime-local" id="accessValidUntil" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                </div>
+                
+                <div class="flex justify-end space-x-3 pt-4 border-t">
+                    <button type="button" onclick="closeModal('serverAccessModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Credential Group Modal -->
+    <div id="credentialGroupModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <h3 id="credentialGroupModalTitle" class="text-lg font-medium mb-4">자격 증명 그룹 추가</h3>
+            <form id="credentialGroupForm" class="space-y-4">
+                <input type="hidden" id="credentialGroupId" value="">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">그룹 이름</label>
+                    <input type="text" id="credentialGroupName" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">설명</label>
+                    <textarea id="credentialGroupDescription" rows="2" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">글로벌 자격 증명</label>
+                    <div id="credGroupGlobalCredCheckboxes" class="max-h-32 overflow-y-auto border rounded-md p-2 space-y-1 bg-gray-50">
+                        <!-- Global credentials will be loaded here -->
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">글로벌 자격 증명을 선택하세요</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">서버별 자격 증명</label>
+                    <div id="credGroupServerCredCheckboxes" class="max-h-40 overflow-y-auto border rounded-md p-2 space-y-1 bg-gray-50">
+                        <!-- Server credentials will be loaded here -->
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">서버별 저장된 자격 증명을 선택하세요</p>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4 border-t">
+                    <button type="button" onclick="closeModal('credentialGroupModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Credential Access Modal -->
+    <div id="credentialAccessModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-[700px] max-h-[90vh] overflow-y-auto">
+            <h3 id="credentialAccessModalTitle" class="text-lg font-medium mb-4">자격 증명 접근 권한 추가</h3>
+            <form id="credentialAccessForm" class="space-y-4">
+                <input type="hidden" id="credentialAccessId" value="">
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">규칙 이름</label>
+                        <input type="text" id="credentialAccessName" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div class="flex items-center">
+                        <label class="flex items-center cursor-pointer mt-6">
+                            <input type="checkbox" id="credentialAccessIsActive" checked class="rounded text-indigo-600 mr-2">
+                            <span class="text-sm font-medium text-gray-700">활성화</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">설명</label>
+                    <textarea id="credentialAccessDescription" rows="2" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"></textarea>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- User Selection -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">대상 사용자</label>
+                        <div class="border rounded-md p-3 bg-gray-50 max-h-[150px] overflow-y-auto">
+                            <div class="mb-2 pb-2 border-b">
+                                <span class="text-xs text-gray-500 font-medium">개별 사용자</span>
+                            </div>
+                            <div id="credAccessUserCheckboxes" class="space-y-1">
+                                <!-- User checkboxes -->
+                            </div>
+                            <div class="mt-2 pt-2 border-t">
+                                <span class="text-xs text-gray-500 font-medium">사용자 그룹</span>
+                            </div>
+                            <div id="credAccessUserGroupCheckboxes" class="space-y-1 mt-1">
+                                <!-- User group checkboxes -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Credential Selection -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">대상 자격 증명</label>
+                        <div class="border rounded-md p-3 bg-gray-50 max-h-[150px] overflow-y-auto">
+                            <div class="mb-2 pb-2 border-b">
+                                <span class="text-xs text-gray-500 font-medium">글로벌 자격 증명</span>
+                            </div>
+                            <div id="credAccessGlobalCredCheckboxes" class="space-y-1">
+                                <!-- Global credential checkboxes -->
+                            </div>
+                            <div class="mt-2 pt-2 border-t">
+                                <span class="text-xs text-gray-500 font-medium">서버별 자격 증명</span>
+                            </div>
+                            <div id="credAccessServerCredCheckboxes" class="space-y-1 mt-1">
+                                <!-- Server credential checkboxes -->
+                            </div>
+                            <div class="mt-2 pt-2 border-t">
+                                <span class="text-xs text-gray-500 font-medium">자격 증명 그룹</span>
+                            </div>
+                            <div id="credAccessCredGroupCheckboxes" class="space-y-1 mt-1">
+                                <!-- Credential group checkboxes -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">권한</label>
+                    <div class="flex space-x-6">
+                        <label class="flex items-center cursor-pointer">
+                            <input type="checkbox" id="credAccessCanUse" checked class="rounded text-indigo-600 mr-2">
+                            <span class="text-sm">사용</span>
+                        </label>
+                        <label class="flex items-center cursor-pointer">
+                            <input type="checkbox" id="credAccessCanView" checked class="rounded text-indigo-600 mr-2">
+                            <span class="text-sm">조회</span>
+                        </label>
+                        <label class="flex items-center cursor-pointer">
+                            <input type="checkbox" id="credAccessCanManage" class="rounded text-indigo-600 mr-2">
+                            <span class="text-sm">관리</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">유효 시작일 (선택)</label>
+                        <input type="datetime-local" id="credAccessValidFrom" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">유효 종료일 (선택)</label>
+                        <input type="datetime-local" id="credAccessValidUntil" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                </div>
+                
+                <div class="flex justify-end space-x-3 pt-4 border-t">
+                    <button type="button" onclick="closeModal('credentialAccessModal')" class="px-4 py-2 border rounded-md hover:bg-gray-50">취소</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api/v1';
+        let token = localStorage.getItem('token');
+        let currentSection = 'servers';
+        let userPermissions = {};
+
+        // Check authentication
+        if (!token) {
+            window.location.href = '/login';
+        }
+
+        // Load user info
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        document.getElementById('currentUser').textContent = user.username || 'User';
+
+        // API Helper - defined first so other functions can use it
+        async function api(endpoint, method = 'GET', body = null) {
+            const options = {
+                method,
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                },
+            };
+            if (body) {
+                options.body = JSON.stringify(body);
+            }
+            const response = await fetch(`${API_BASE}${endpoint}`, options);
+            if (response.status === 401) {
+                window.location.href = '/login';
+                return null;
+            }
+            return response.json();
+        }
+
+        // Check if user is admin
+        function isAdmin() {
+            return user.roles && user.roles.includes('admin');
+        }
+
+        // Permission check helper
+        function hasPermission(resource, action) {
+            if (isAdmin()) return true;
+            const key = `${resource}:${action}`;
+            return userPermissions[key] === true;
+        }
+
+        // Load user permissions from roles
+        async function loadUserPermissions() {
+            if (isAdmin()) {
+                // Admin has all permissions
+                userPermissions = {
+                    'ssh:read': true, 'ssh:write': true, 'ssh:admin': true,
+                    'users:read': true, 'users:write': true, 'users:admin': true,
+                    'roles:read': true, 'roles:write': true, 'roles:admin': true,
+                    'audit:read': true, 'audit:write': true, 'audit:admin': true,
+                };
+            } else {
+                // Load roles and extract permissions
+                try {
+                    const result = await api('/roles');
+                    const roles = result?.roles || [];
+                    const userRoleNames = user.roles || [];
+                    
+                    userRoleNames.forEach(roleName => {
+                        const role = roles.find(r => r.name === roleName);
+                        if (role && role.permissions) {
+                            role.permissions.forEach(perm => {
+                                perm.actions?.forEach(action => {
+                                    userPermissions[`${perm.resource}:${action}`] = true;
+                                });
+                            });
+                        }
+                    });
+                } catch (e) {
+                    console.error('Failed to load permissions:', e);
+                }
+            }
+            
+            // Update sidebar visibility
+            updateSidebarVisibility();
+        }
+
+        // Update sidebar menu visibility based on permissions
+        function updateSidebarVisibility() {
+            const navLinks = document.querySelectorAll('#sidebarNav a[data-permission]');
+            let firstVisibleSection = null;
+            
+            navLinks.forEach(link => {
+                const permission = link.getAttribute('data-permission');
+                const [resource, action] = permission.split(':');
+                
+                if (hasPermission(resource, action)) {
+                    link.style.display = '';  // Show (use default display)
+                    if (!firstVisibleSection) {
+                        firstVisibleSection = link.getAttribute('data-section');
+                    }
+                } else {
+                    link.style.display = 'none';
+                }
+            });
+            
+            // Show first visible section if current is hidden
+            const currentLink = document.querySelector(`#sidebarNav a[data-section="${currentSection}"]`);
+            if (currentLink && currentLink.style.display === 'none' && firstVisibleSection) {
+                showSection(firstVisibleSection);
+            }
+        }
+
+        // Navigation
+        function showSection(section) {
+            document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(`${section}-section`).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('bg-gray-700');
+                if (link.dataset.section === section) {
+                    link.classList.add('bg-gray-700');
+                }
+            });
+
+            const titles = {
+                'servers': '서버',
+                'sessions': '세션',
+                'recordings': '세션 녹화',
+                'globalCredentials': '전역 자격증명',
+                'users': '사용자',
+                'audit': '감사 로그'
+            };
+            document.getElementById('pageTitle').textContent = titles[section];
+            currentSection = section;
+            loadData(section);
+        }
+
+        // Load data for section
+        async function loadData(section) {
+            switch (section) {
+                case 'servers':
+                    await loadServers();
+                    break;
+                case 'sessions':
+                    await loadSessions();
+                    break;
+                case 'recordings':
+                    await loadRecordings();
+                    break;
+                case 'globalCredentials':
+                    await loadGlobalCredentials();
+                    break;
+                case 'users':
+                    await loadUsers();
+                    break;
+                case 'roles':
+                    await loadRoles();
+                    break;
+                case 'userGroups':
+                    await loadUserGroups();
+                    break;
+                case 'serverGroups':
+                    await loadServerGroups();
+                    break;
+                case 'serverAccess':
+                    await loadServerAccess();
+                    break;
+                case 'credentialGroups':
+                    await loadCredentialGroups();
+                    break;
+                case 'credentialAccess':
+                    await loadCredentialAccess();
+                    break;
+                case 'audit':
+                    await loadAuditEvents();
+                    break;
+            }
+        }
+
+        function refreshData() {
+            loadData(currentSection);
+        }
+
+        // Load servers
+        async function loadServers() {
+            const servers = await api('/servers');
+            const container = document.getElementById('serversList');
+            
+            if (!servers || servers.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 col-span-3">등록된 서버가 없습니다.</p>';
+                return;
+            }
+
+            container.innerHTML = servers.map(server => `
+                <div class="bg-white rounded-lg shadow p-4 hover:shadow-lg transition">
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <h4 class="font-medium text-gray-800">${server.name}</h4>
+                            <p class="text-sm text-gray-500">${server.hostname}:${server.port}</p>
+                        </div>
+                        <span class="px-2 py-1 text-xs rounded ${server.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}">
+                            ${server.is_active ? '활성' : '비활성'}
+                        </span>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-4">${server.description || '설명 없음'}</p>
+                    <div class="flex space-x-2">
+                        <button onclick="showConnectModal('${server.id}')" class="flex-1 bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 transition">
+                            <i class="fas fa-terminal mr-1"></i> 연결
+                        </button>
+                        <button onclick="showCredentialsModal('${server.id}', '${server.name}')" class="px-3 py-2 border rounded hover:bg-gray-50 transition" title="저장된 자격증명">
+                            <i class="fas fa-key"></i>
+                        </button>
+                        <button onclick="testConnection('${server.id}')" class="px-3 py-2 border rounded hover:bg-gray-50 transition" title="연결 테스트">
+                            <i class="fas fa-plug"></i>
+                        </button>
+                        <button onclick="deleteServer('${server.id}')" class="px-3 py-2 border border-red-300 text-red-600 rounded hover:bg-red-50 transition" title="삭제">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Load sessions
+        async function loadSessions() {
+            const sessions = await api('/sessions');
+            const container = document.getElementById('sessionsList');
+            
+            if (!sessions || sessions.length === 0) {
+                container.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">활성 세션이 없습니다.</td></tr>';
+                return;
+            }
+
+            container.innerHTML = sessions.map(session => `
+                <tr>
+                    <td class="px-6 py-4 whitespace-nowrap">${session.username}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${session.target_name} (${session.target_host})</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${new Date(session.started_at).toLocaleString()}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded ${session.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}">
+                            ${session.status}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button onclick="openTerminal('${session.id}')" class="text-indigo-600 hover:text-indigo-900 mr-3">
+                            <i class="fas fa-external-link-alt"></i>
+                        </button>
+                        <button onclick="terminateSession('${session.id}')" class="text-red-600 hover:text-red-900">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Load users
+        async function loadUsers() {
+            const users = await api('/users');
+            const container = document.getElementById('usersList');
+            
+            if (!users || users.length === 0) {
+                container.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">사용자가 없습니다.</td></tr>';
+                return;
+            }
+
+            container.innerHTML = users.map(user => `
+                <tr>
+                    <td class="px-6 py-4 whitespace-nowrap">${user.username}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${user.email}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        ${user.roles.map(role => `<span class="inline-block px-2 py-1 text-xs rounded bg-indigo-100 text-indigo-800 mr-1">${role}</span>`).join('')}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded ${user.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                            ${user.is_active ? '활성' : '비활성'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button onclick="showEditUserRolesModal('${user.id}', '${user.username}', ${JSON.stringify(user.roles).replace(/"/g, '&quot;')})" class="text-indigo-600 hover:text-indigo-900 mr-2" title="역할 수정">
+                            <i class="fas fa-user-tag"></i>
+                        </button>
+                        <button onclick="showChangePasswordModal('${user.id}', '${user.username}')" class="text-yellow-600 hover:text-yellow-900 mr-2" title="비밀번호 변경">
+                            <i class="fas fa-key"></i>
+                        </button>
+                        <button onclick="deleteUser('${user.id}')" class="text-red-600 hover:text-red-900" title="삭제">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Load roles
+        let allRoles = [];
+        
+        async function loadRoles() {
+            const result = await api('/roles');
+            allRoles = result?.roles || [];
+            const container = document.getElementById('rolesList');
+            
+            if (!allRoles || allRoles.length === 0) {
+                container.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">등록된 역할이 없습니다.</td></tr>';
+                return;
+            }
+
+            container.innerHTML = allRoles.map(role => `
+                <tr>
+                    <td class="px-6 py-4 whitespace-nowrap font-medium">${role.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${role.description || '-'}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-wrap gap-1">
+                            ${role.permissions.map(p => `
+                                <span class="inline-block px-2 py-1 text-xs rounded bg-gray-100 text-gray-700">
+                                    ${p.resource}:${p.actions.join(',')}
+                                </span>
+                            `).join('')}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button onclick='showEditRoleModal(${JSON.stringify(role)})' class="text-indigo-600 hover:text-indigo-900 mr-2" title="편집">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="deleteRole('${role.name}')" class="text-red-600 hover:text-red-900" title="삭제">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Role management functions
+        function showAddRoleModal() {
+            document.getElementById('roleModalTitle').textContent = '역할 추가';
+            document.getElementById('roleEditMode').value = 'add';
+            document.getElementById('roleOriginalName').value = '';
+            document.getElementById('roleName').value = '';
+            document.getElementById('roleName').disabled = false;
+            document.getElementById('roleDescription').value = '';
+            document.getElementById('permissionsList').innerHTML = '';
+            addPermissionRow();
+            
+            document.getElementById('roleModal').classList.remove('hidden');
+            document.getElementById('roleModal').classList.add('flex');
+        }
+
+        function showEditRoleModal(role) {
+            document.getElementById('roleModalTitle').textContent = '역할 편집';
+            document.getElementById('roleEditMode').value = 'edit';
+            document.getElementById('roleOriginalName').value = role.name;
+            document.getElementById('roleName').value = role.name;
+            document.getElementById('roleName').disabled = true; // Role name is key, can't change
+            document.getElementById('roleDescription').value = role.description || '';
+            document.getElementById('permissionsList').innerHTML = '';
+            
+            if (role.permissions && role.permissions.length > 0) {
+                role.permissions.forEach(perm => {
+                    addPermissionRow(perm.resource, perm.actions, perm.targets);
+                });
+            } else {
+                addPermissionRow();
+            }
+            
+            document.getElementById('roleModal').classList.remove('hidden');
+            document.getElementById('roleModal').classList.add('flex');
+        }
+
+        let permissionRowId = 0;
+        
+        function addPermissionRow(resource = '', actions = [], targets = []) {
+            const container = document.getElementById('permissionsList');
+            const rowId = permissionRowId++;
+            const actionsStr = Array.isArray(actions) ? actions.join(', ') : actions;
+            const targetsStr = Array.isArray(targets) ? targets.join(', ') : targets;
+            
+            const row = document.createElement('div');
+            row.id = `permRow_${rowId}`;
+            row.className = 'bg-white p-3 rounded border space-y-2';
+            row.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <span class="text-sm font-medium text-gray-700">권한 #${container.children.length + 1}</span>
+                    <button type="button" onclick="removePermissionRow(${rowId})" class="text-red-500 hover:text-red-700 text-sm">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">리소스</label>
+                        <select class="perm-resource w-full px-2 py-1 text-sm border rounded">
+                            <option value="*" ${resource === '*' ? 'selected' : ''}>* (전체)</option>
+                            <option value="ssh" ${resource === 'ssh' ? 'selected' : ''}>ssh</option>
+                            <option value="users" ${resource === 'users' ? 'selected' : ''}>users</option>
+                            <option value="roles" ${resource === 'roles' ? 'selected' : ''}>roles</option>
+                            <option value="sessions" ${resource === 'sessions' ? 'selected' : ''}>sessions</option>
+                            <option value="audit" ${resource === 'audit' ? 'selected' : ''}>audit</option>
+                            <option value="recordings" ${resource === 'recordings' ? 'selected' : ''}>recordings</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">액션 (쉼표 구분)</label>
+                        <input type="text" class="perm-actions w-full px-2 py-1 text-sm border rounded" value="${actionsStr}" placeholder="read, write, *">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">대상 (선택)</label>
+                        <input type="text" class="perm-targets w-full px-2 py-1 text-sm border rounded" value="${targetsStr}" placeholder="* 또는 특정 대상">
+                    </div>
+                </div>
+            `;
+            container.appendChild(row);
+        }
+
+        function removePermissionRow(rowId) {
+            const row = document.getElementById(`permRow_${rowId}`);
+            if (row) row.remove();
+        }
+
+        function collectPermissions() {
+            const permissions = [];
+            const rows = document.querySelectorAll('#permissionsList > div');
+            
+            rows.forEach(row => {
+                const resource = row.querySelector('.perm-resource').value;
+                const actionsStr = row.querySelector('.perm-actions').value;
+                const targetsStr = row.querySelector('.perm-targets').value;
+                
+                const actions = actionsStr.split(',').map(a => a.trim()).filter(a => a);
+                const targets = targetsStr.split(',').map(t => t.trim()).filter(t => t);
+                
+                if (resource && actions.length > 0) {
+                    permissions.push({
+                        resource,
+                        actions,
+                        targets: targets.length > 0 ? targets : ['*']
+                    });
+                }
+            });
+            
+            return permissions;
+        }
+
+        document.getElementById('roleForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const mode = document.getElementById('roleEditMode').value;
+            const name = document.getElementById('roleName').value.toLowerCase().trim();
+            const description = document.getElementById('roleDescription').value;
+            const permissions = collectPermissions();
+            
+            if (permissions.length === 0) {
+                alert('최소 하나의 권한을 추가해주세요.');
+                return;
+            }
+            
+            const roleData = { name, description, permissions };
+            
+            try {
+                if (mode === 'add') {
+                    await api('/roles', 'POST', roleData);
+                } else {
+                    const originalName = document.getElementById('roleOriginalName').value;
+                    await api(`/roles/${originalName}`, 'PUT', roleData);
+                }
+                
+                closeModal('roleModal');
+                loadRoles();
+            } catch (error) {
+                alert('역할 저장 실패: ' + error.message);
+            }
+        });
+
+        async function deleteRole(name) {
+            if (!confirm(`정말 '${name}' 역할을 삭제하시겠습니까?`)) return;
+            
+            try {
+                await api(`/roles/${name}`, 'DELETE');
+                loadRoles();
+            } catch (error) {
+                alert('역할 삭제 실패: ' + error.message);
+            }
+        }
+
+        // User role management functions
+        async function showEditUserRolesModal(userId, username, currentRoles) {
+            document.getElementById('editUserRolesUserId').value = userId;
+            document.getElementById('editUserRolesUsername').textContent = username;
+            
+            // Make sure we have roles loaded
+            if (allRoles.length === 0) {
+                const result = await api('/roles');
+                allRoles = result?.roles || [];
+            }
+            
+            const container = document.getElementById('userRolesCheckboxes');
+            container.innerHTML = allRoles.map(role => `
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" value="${role.name}" ${currentRoles.includes(role.name) ? 'checked' : ''} class="rounded text-indigo-600">
+                    <span class="text-sm">${role.name}</span>
+                    <span class="text-xs text-gray-500">- ${role.description || '설명 없음'}</span>
+                </label>
+            `).join('');
+            
+            document.getElementById('editUserRolesModal').classList.remove('hidden');
+            document.getElementById('editUserRolesModal').classList.add('flex');
+        }
+
+        document.getElementById('editUserRolesForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const userId = document.getElementById('editUserRolesUserId').value;
+            const checkboxes = document.querySelectorAll('#userRolesCheckboxes input[type="checkbox"]:checked');
+            const roles = Array.from(checkboxes).map(cb => cb.value);
+            
+            if (roles.length === 0) {
+                alert('최소 하나의 역할을 선택해주세요.');
+                return;
+            }
+            
+            try {
+                await api(`/users/${userId}/roles`, 'PUT', { roles });
+                closeModal('editUserRolesModal');
+                loadUsers();
+            } catch (error) {
+                alert('역할 수정 실패: ' + error.message);
+            }
+        });
+
+        // Change password functions
+        function showChangePasswordModal(userId, username) {
+            document.getElementById('changePasswordUserId').value = userId;
+            document.getElementById('changePasswordUsername').textContent = username;
+            document.getElementById('newPassword').value = '';
+            document.getElementById('confirmPassword').value = '';
+            
+            document.getElementById('changePasswordModal').classList.remove('hidden');
+            document.getElementById('changePasswordModal').classList.add('flex');
+        }
+
+        document.getElementById('changePasswordForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const userId = document.getElementById('changePasswordUserId').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            
+            if (newPassword !== confirmPassword) {
+                alert('비밀번호가 일치하지 않습니다.');
+                return;
+            }
+            
+            try {
+                await api(`/users/${userId}/password`, 'PUT', { password: newPassword });
+                closeModal('changePasswordModal');
+                alert('비밀번호가 변경되었습니다.');
+            } catch (error) {
+                alert('비밀번호 변경 실패: ' + error.message);
+            }
+        });
+
+        async function deleteUser(userId) {
+            if (!confirm('정말 이 사용자를 삭제하시겠습니까?')) return;
+            
+            try {
+                await api(`/users/${userId}`, 'DELETE');
+                loadUsers();
+            } catch (error) {
+                alert('사용자 삭제 실패: ' + error.message);
+            }
+        }
+
+        // === User Groups ===
+        let allUserGroups = [];
+        let allServerGroups = [];
+        let allServers = [];
+        let allUsers = [];
+        
+        async function loadUserGroups() {
+            const result = await api('/user-groups');
+            allUserGroups = result?.groups || [];
+            const container = document.getElementById('userGroupsList');
+            
+            if (!allUserGroups || allUserGroups.length === 0) {
+                container.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">등록된 사용자 그룹이 없습니다.</td></tr>';
+                return;
+            }
+
+            container.innerHTML = allUserGroups.map(group => `
+                <tr>
+                    <td class="px-6 py-4 whitespace-nowrap font-medium">${group.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${group.description || '-'}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-wrap gap-1">
+                            ${(group.member_details || []).map(m => `
+                                <span class="inline-block px-2 py-1 text-xs rounded bg-blue-100 text-blue-700">${m.username}</span>
+                            `).join('') || '<span class="text-gray-400 text-sm">멤버 없음</span>'}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button onclick='showEditUserGroupModal(${JSON.stringify(group)})' class="text-indigo-600 hover:text-indigo-900 mr-2" title="편집">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="deleteUserGroup('${group.id}')" class="text-red-600 hover:text-red-900" title="삭제">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function showAddUserGroupModal() {
+            // Load users
+            allUsers = await api('/users') || [];
+            
+            document.getElementById('userGroupModalTitle').textContent = '사용자 그룹 추가';
+            document.getElementById('userGroupId').value = '';
+            document.getElementById('userGroupName').value = '';
+            document.getElementById('userGroupDescription').value = '';
+            
+            const container = document.getElementById('userGroupMembersCheckboxes');
+            container.innerHTML = allUsers.map(user => `
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" value="${user.id}" class="rounded text-indigo-600">
+                    <span class="text-sm">${user.username}</span>
+                </label>
+            `).join('');
+            
+            document.getElementById('userGroupModal').classList.remove('hidden');
+            document.getElementById('userGroupModal').classList.add('flex');
+        }
+
+        async function showEditUserGroupModal(group) {
+            allUsers = await api('/users') || [];
+            
+            document.getElementById('userGroupModalTitle').textContent = '사용자 그룹 편집';
+            document.getElementById('userGroupId').value = group.id;
+            document.getElementById('userGroupName').value = group.name;
+            document.getElementById('userGroupDescription').value = group.description || '';
+            
+            const container = document.getElementById('userGroupMembersCheckboxes');
+            container.innerHTML = allUsers.map(user => `
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" value="${user.id}" ${group.members.includes(user.id) ? 'checked' : ''} class="rounded text-indigo-600">
+                    <span class="text-sm">${user.username}</span>
+                </label>
+            `).join('');
+            
+            document.getElementById('userGroupModal').classList.remove('hidden');
+            document.getElementById('userGroupModal').classList.add('flex');
+        }
+
+        document.getElementById('userGroupForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('userGroupId').value;
+            const checkboxes = document.querySelectorAll('#userGroupMembersCheckboxes input[type="checkbox"]:checked');
+            const members = Array.from(checkboxes).map(cb => cb.value);
+            
+            const data = {
+                name: document.getElementById('userGroupName').value,
+                description: document.getElementById('userGroupDescription').value,
+                members: members
+            };
+            
+            try {
+                if (id) {
+                    await api(`/user-groups/${id}`, 'PUT', data);
+                } else {
+                    await api('/user-groups', 'POST', data);
+                }
+                closeModal('userGroupModal');
+                loadUserGroups();
+            } catch (error) {
+                alert('저장 실패: ' + error.message);
+            }
+        });
+
+        async function deleteUserGroup(id) {
+            if (!confirm('정말 이 사용자 그룹을 삭제하시겠습니까?')) return;
+            try {
+                await api(`/user-groups/${id}`, 'DELETE');
+                loadUserGroups();
+            } catch (error) {
+                alert('삭제 실패: ' + error.message);
+            }
+        }
+
+        // === Server Groups ===
+        async function loadServerGroups() {
+            const result = await api('/server-groups');
+            allServerGroups = result?.groups || [];
+            const container = document.getElementById('serverGroupsList');
+            
+            if (!allServerGroups || allServerGroups.length === 0) {
+                container.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">등록된 서버 그룹이 없습니다.</td></tr>';
+                return;
+            }
+
+            container.innerHTML = allServerGroups.map(group => `
+                <tr>
+                    <td class="px-6 py-4 whitespace-nowrap font-medium">${group.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${group.description || '-'}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-wrap gap-1">
+                            ${(group.server_details || []).map(s => `
+                                <span class="inline-block px-2 py-1 text-xs rounded bg-green-100 text-green-700">${s.name}</span>
+                            `).join('') || '<span class="text-gray-400 text-sm">서버 없음</span>'}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button onclick='showEditServerGroupModal(${JSON.stringify(group)})' class="text-indigo-600 hover:text-indigo-900 mr-2" title="편집">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="deleteServerGroup('${group.id}')" class="text-red-600 hover:text-red-900" title="삭제">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function showAddServerGroupModal() {
+            allServers = await api('/servers') || [];
+            
+            document.getElementById('serverGroupModalTitle').textContent = '서버 그룹 추가';
+            document.getElementById('serverGroupId').value = '';
+            document.getElementById('serverGroupName').value = '';
+            document.getElementById('serverGroupDescription').value = '';
+            
+            const container = document.getElementById('serverGroupServersCheckboxes');
+            container.innerHTML = allServers.map(server => `
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" value="${server.id}" class="rounded text-indigo-600">
+                    <span class="text-sm">${server.name}</span>
+                    <span class="text-xs text-gray-500">(${server.hostname})</span>
+                </label>
+            `).join('');
+            
+            document.getElementById('serverGroupModal').classList.remove('hidden');
+            document.getElementById('serverGroupModal').classList.add('flex');
+        }
+
+        async function showEditServerGroupModal(group) {
+            allServers = await api('/servers') || [];
+            
+            document.getElementById('serverGroupModalTitle').textContent = '서버 그룹 편집';
+            document.getElementById('serverGroupId').value = group.id;
+            document.getElementById('serverGroupName').value = group.name;
+            document.getElementById('serverGroupDescription').value = group.description || '';
+            
+            const container = document.getElementById('serverGroupServersCheckboxes');
+            container.innerHTML = allServers.map(server => `
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" value="${server.id}" ${group.servers.includes(server.id) ? 'checked' : ''} class="rounded text-indigo-600">
+                    <span class="text-sm">${server.name}</span>
+                    <span class="text-xs text-gray-500">(${server.hostname})</span>
+                </label>
+            `).join('');
+            
+            document.getElementById('serverGroupModal').classList.remove('hidden');
+            document.getElementById('serverGroupModal').classList.add('flex');
+        }
+
+        document.getElementById('serverGroupForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('serverGroupId').value;
+            const checkboxes = document.querySelectorAll('#serverGroupServersCheckboxes input[type="checkbox"]:checked');
+            const servers = Array.from(checkboxes).map(cb => cb.value);
+            
+            const data = {
+                name: document.getElementById('serverGroupName').value,
+                description: document.getElementById('serverGroupDescription').value,
+                servers: servers
+            };
+            
+            try {
+                if (id) {
+                    await api(`/server-groups/${id}`, 'PUT', data);
+                } else {
+                    await api('/server-groups', 'POST', data);
+                }
+                closeModal('serverGroupModal');
+                loadServerGroups();
+            } catch (error) {
+                alert('저장 실패: ' + error.message);
+            }
+        });
+
+        async function deleteServerGroup(id) {
+            if (!confirm('정말 이 서버 그룹을 삭제하시겠습니까?')) return;
+            try {
+                await api(`/server-groups/${id}`, 'DELETE');
+                loadServerGroups();
+            } catch (error) {
+                alert('삭제 실패: ' + error.message);
+            }
+        }
+
+        // === Server Access ===
+        let allServerAccess = [];
+        
+        async function loadServerAccess() {
+            const result = await api('/server-access');
+            allServerAccess = result?.access_rules || [];
+            const container = document.getElementById('serverAccessList');
+            
+            if (!allServerAccess || allServerAccess.length === 0) {
+                container.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-gray-500">등록된 접근 권한 규칙이 없습니다.</td></tr>';
+                return;
+            }
+
+            container.innerHTML = allServerAccess.map(rule => `
+                <tr>
+                    <td class="px-6 py-4 whitespace-nowrap font-medium">${rule.name}</td>
+                    <td class="px-6 py-4">
+                        <div class="text-xs">
+                            ${rule.user_ids?.length > 0 ? `<span class="text-blue-600">사용자 ${rule.user_ids.length}명</span>` : ''}
+                            ${rule.user_group_ids?.length > 0 ? `<span class="text-purple-600 ml-1">그룹 ${rule.user_group_ids.length}개</span>` : ''}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="text-xs">
+                            ${rule.server_ids?.length > 0 ? `<span class="text-green-600">서버 ${rule.server_ids.length}대</span>` : ''}
+                            ${rule.server_group_ids?.length > 0 ? `<span class="text-teal-600 ml-1">그룹 ${rule.server_group_ids.length}개</span>` : ''}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-wrap gap-1">
+                            ${rule.can_connect ? '<span class="px-2 py-0.5 text-xs rounded bg-green-100 text-green-700">연결</span>' : ''}
+                            ${rule.can_upload ? '<span class="px-2 py-0.5 text-xs rounded bg-blue-100 text-blue-700">업로드</span>' : ''}
+                            ${rule.can_download ? '<span class="px-2 py-0.5 text-xs rounded bg-yellow-100 text-yellow-700">다운로드</span>' : ''}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded ${rule.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}">
+                            ${rule.is_active ? '활성' : '비활성'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button onclick='showEditServerAccessModal(${JSON.stringify(rule)})' class="text-indigo-600 hover:text-indigo-900 mr-2" title="편집">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="deleteServerAccess('${rule.id}')" class="text-red-600 hover:text-red-900" title="삭제">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function showAddServerAccessModal() {
+            // Load all required data
+            allUsers = await api('/users') || [];
+            allServers = await api('/servers') || [];
+            const userGroupsResult = await api('/user-groups');
+            allUserGroups = userGroupsResult?.groups || [];
+            const serverGroupsResult = await api('/server-groups');
+            allServerGroups = serverGroupsResult?.groups || [];
+            
+            document.getElementById('serverAccessModalTitle').textContent = '서버 접근 권한 추가';
+            document.getElementById('serverAccessId').value = '';
+            document.getElementById('serverAccessName').value = '';
+            document.getElementById('serverAccessDescription').value = '';
+            document.getElementById('serverAccessIsActive').checked = true;
+            document.getElementById('accessCanConnect').checked = true;
+            document.getElementById('accessCanUpload').checked = false;
+            document.getElementById('accessCanDownload').checked = false;
+            document.getElementById('accessValidFrom').value = '';
+            document.getElementById('accessValidUntil').value = '';
+            
+            populateAccessCheckboxes([], [], [], []);
+            
+            document.getElementById('serverAccessModal').classList.remove('hidden');
+            document.getElementById('serverAccessModal').classList.add('flex');
+        }
+
+        async function showEditServerAccessModal(rule) {
+            // Load all required data
+            allUsers = await api('/users') || [];
+            allServers = await api('/servers') || [];
+            const userGroupsResult = await api('/user-groups');
+            allUserGroups = userGroupsResult?.groups || [];
+            const serverGroupsResult = await api('/server-groups');
+            allServerGroups = serverGroupsResult?.groups || [];
+            
+            document.getElementById('serverAccessModalTitle').textContent = '서버 접근 권한 편집';
+            document.getElementById('serverAccessId').value = rule.id;
+            document.getElementById('serverAccessName').value = rule.name;
+            document.getElementById('serverAccessDescription').value = rule.description || '';
+            document.getElementById('serverAccessIsActive').checked = rule.is_active;
+            document.getElementById('accessCanConnect').checked = rule.can_connect;
+            document.getElementById('accessCanUpload').checked = rule.can_upload;
+            document.getElementById('accessCanDownload').checked = rule.can_download;
+            
+            // Parse dates
+            if (rule.valid_from && rule.valid_from !== '0001-01-01T00:00:00Z') {
+                document.getElementById('accessValidFrom').value = rule.valid_from.slice(0, 16);
+            } else {
+                document.getElementById('accessValidFrom').value = '';
+            }
+            if (rule.valid_until && rule.valid_until !== '0001-01-01T00:00:00Z') {
+                document.getElementById('accessValidUntil').value = rule.valid_until.slice(0, 16);
+            } else {
+                document.getElementById('accessValidUntil').value = '';
+            }
+            
+            populateAccessCheckboxes(rule.user_ids || [], rule.user_group_ids || [], rule.server_ids || [], rule.server_group_ids || []);
+            
+            document.getElementById('serverAccessModal').classList.remove('hidden');
+            document.getElementById('serverAccessModal').classList.add('flex');
+        }
+
+        function populateAccessCheckboxes(selectedUserIds, selectedUserGroupIds, selectedServerIds, selectedServerGroupIds) {
+            // User checkboxes
+            document.getElementById('accessUserCheckboxes').innerHTML = allUsers.map(user => `
+                <label class="flex items-center space-x-2 cursor-pointer text-sm">
+                    <input type="checkbox" name="access_user" value="${user.id}" ${selectedUserIds.includes(user.id) ? 'checked' : ''} class="rounded text-indigo-600">
+                    <span>${user.username}</span>
+                </label>
+            `).join('');
+            
+            // User group checkboxes
+            document.getElementById('accessUserGroupCheckboxes').innerHTML = allUserGroups.map(group => `
+                <label class="flex items-center space-x-2 cursor-pointer text-sm">
+                    <input type="checkbox" name="access_user_group" value="${group.id}" ${selectedUserGroupIds.includes(group.id) ? 'checked' : ''} class="rounded text-purple-600">
+                    <span>${group.name}</span>
+                </label>
+            `).join('') || '<span class="text-gray-400 text-xs">그룹 없음</span>';
+            
+            // Server checkboxes
+            document.getElementById('accessServerCheckboxes').innerHTML = allServers.map(server => `
+                <label class="flex items-center space-x-2 cursor-pointer text-sm">
+                    <input type="checkbox" name="access_server" value="${server.id}" ${selectedServerIds.includes(server.id) ? 'checked' : ''} class="rounded text-green-600">
+                    <span>${server.name}</span>
+                </label>
+            `).join('');
+            
+            // Server group checkboxes
+            document.getElementById('accessServerGroupCheckboxes').innerHTML = allServerGroups.map(group => `
+                <label class="flex items-center space-x-2 cursor-pointer text-sm">
+                    <input type="checkbox" name="access_server_group" value="${group.id}" ${selectedServerGroupIds.includes(group.id) ? 'checked' : ''} class="rounded text-teal-600">
+                    <span>${group.name}</span>
+                </label>
+            `).join('') || '<span class="text-gray-400 text-xs">그룹 없음</span>';
+        }
+
+        document.getElementById('serverAccessForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('serverAccessId').value;
+            
+            const userIds = Array.from(document.querySelectorAll('input[name="access_user"]:checked')).map(cb => cb.value);
+            const userGroupIds = Array.from(document.querySelectorAll('input[name="access_user_group"]:checked')).map(cb => cb.value);
+            const serverIds = Array.from(document.querySelectorAll('input[name="access_server"]:checked')).map(cb => cb.value);
+            const serverGroupIds = Array.from(document.querySelectorAll('input[name="access_server_group"]:checked')).map(cb => cb.value);
+            
+            if (userIds.length === 0 && userGroupIds.length === 0) {
+                alert('최소 하나의 사용자 또는 사용자 그룹을 선택하세요.');
+                return;
+            }
+            if (serverIds.length === 0 && serverGroupIds.length === 0) {
+                alert('최소 하나의 서버 또는 서버 그룹을 선택하세요.');
+                return;
+            }
+            
+            const validFrom = document.getElementById('accessValidFrom').value;
+            const validUntil = document.getElementById('accessValidUntil').value;
+            
+            const data = {
+                name: document.getElementById('serverAccessName').value,
+                description: document.getElementById('serverAccessDescription').value,
+                is_active: document.getElementById('serverAccessIsActive').checked,
+                user_ids: userIds,
+                user_group_ids: userGroupIds,
+                server_ids: serverIds,
+                server_group_ids: serverGroupIds,
+                can_connect: document.getElementById('accessCanConnect').checked,
+                can_upload: document.getElementById('accessCanUpload').checked,
+                can_download: document.getElementById('accessCanDownload').checked,
+                valid_from: validFrom ? new Date(validFrom).toISOString() : '',
+                valid_until: validUntil ? new Date(validUntil).toISOString() : ''
+            };
+            
+            try {
+                if (id) {
+                    await api(`/server-access/${id}`, 'PUT', data);
+                } else {
+                    await api('/server-access', 'POST', data);
+                }
+                closeModal('serverAccessModal');
+                loadServerAccess();
+            } catch (error) {
+                alert('저장 실패: ' + error.message);
+            }
+        });
+
+        async function deleteServerAccess(id) {
+            if (!confirm('정말 이 접근 권한 규칙을 삭제하시겠습니까?')) return;
+            try {
+                await api(`/server-access/${id}`, 'DELETE');
+                loadServerAccess();
+            } catch (error) {
+                alert('삭제 실패: ' + error.message);
+            }
+        }
+
+        // ========== Credential Groups ==========
+        let allCredentialGroups = [];
+
+        async function loadCredentialGroups() {
+            const groups = await api('/credential-groups');
+            allCredentialGroups = groups || [];
+            const container = document.getElementById('credentialGroupsList');
+            
+            if (!allCredentialGroups || allCredentialGroups.length === 0) {
+                container.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">자격 증명 그룹이 없습니다.</td></tr>';
+                return;
+            }
+
+            container.innerHTML = allCredentialGroups.map(group => `
+                <tr>
+                    <td class="px-6 py-4 whitespace-nowrap font-medium">${group.name}</td>
+                    <td class="px-6 py-4">${group.description || '-'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${(group.credentials || []).length}개</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button onclick="editCredentialGroup('${group.id}')" class="text-indigo-600 hover:text-indigo-900 mr-3">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="deleteCredentialGroup('${group.id}')" class="text-red-600 hover:text-red-900">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Store all server credentials for credential group modal
+        let allServerCredentials = [];
+
+        async function loadAllServerCredentials() {
+            // Load credentials from all servers
+            allServerCredentials = [];
+            const servers = await api('/servers') || [];
+            
+            for (const server of servers) {
+                try {
+                    const creds = await api(`/servers/${server.id}/credentials`);
+                    if (creds && Array.isArray(creds)) {
+                        creds.forEach(cred => {
+                            allServerCredentials.push({
+                                ...cred,
+                                serverName: server.name,
+                                serverId: server.id
+                            });
+                        });
+                    }
+                } catch (e) {
+                    // Ignore errors for individual servers
+                }
+            }
+        }
+
+        async function showAddCredentialGroupModal() {
+            document.getElementById('credentialGroupModalTitle').textContent = '자격 증명 그룹 추가';
+            document.getElementById('credentialGroupId').value = '';
+            document.getElementById('credentialGroupName').value = '';
+            document.getElementById('credentialGroupDescription').value = '';
+            
+            await populateCredentialGroupCheckboxes([]);
+            openModal('credentialGroupModal');
+        }
+
+        async function editCredentialGroup(id) {
+            const group = allCredentialGroups.find(g => g.id === id);
+            if (!group) return;
+            
+            document.getElementById('credentialGroupModalTitle').textContent = '자격 증명 그룹 수정';
+            document.getElementById('credentialGroupId').value = group.id;
+            document.getElementById('credentialGroupName').value = group.name;
+            document.getElementById('credentialGroupDescription').value = group.description || '';
+            
+            await populateCredentialGroupCheckboxes(group.credentials || []);
+            openModal('credentialGroupModal');
+        }
+
+        async function populateCredentialGroupCheckboxes(selectedCredIds) {
+            // Load global credentials if not loaded
+            if (!allGlobalCredentials || allGlobalCredentials.length === 0) {
+                allGlobalCredentials = await api('/credentials') || [];
+            }
+            
+            // Load server credentials
+            await loadAllServerCredentials();
+            
+            // Populate global credentials checkboxes
+            const globalContainer = document.getElementById('credGroupGlobalCredCheckboxes');
+            if (allGlobalCredentials.length === 0) {
+                globalContainer.innerHTML = '<span class="text-gray-400 text-xs">글로벌 자격 증명 없음</span>';
+            } else {
+                globalContainer.innerHTML = allGlobalCredentials.map(cred => `
+                    <label class="flex items-center space-x-2 cursor-pointer text-sm">
+                        <input type="checkbox" name="cred_group_global" value="${cred.id}" ${selectedCredIds.includes(cred.id) ? 'checked' : ''} class="rounded text-indigo-600">
+                        <span>${cred.name} (${cred.username})</span>
+                    </label>
+                `).join('');
+            }
+            
+            // Populate server credentials checkboxes
+            const serverContainer = document.getElementById('credGroupServerCredCheckboxes');
+            if (allServerCredentials.length === 0) {
+                serverContainer.innerHTML = '<span class="text-gray-400 text-xs">서버별 자격 증명 없음</span>';
+            } else {
+                serverContainer.innerHTML = allServerCredentials.map(cred => `
+                    <label class="flex items-center space-x-2 cursor-pointer text-sm">
+                        <input type="checkbox" name="cred_group_server" value="${cred.id}" ${selectedCredIds.includes(cred.id) ? 'checked' : ''} class="rounded text-teal-600">
+                        <span class="text-gray-600">[${cred.serverName}]</span>
+                        <span>${cred.username}</span>
+                    </label>
+                `).join('');
+            }
+        }
+
+        document.getElementById('credentialGroupForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('credentialGroupId').value;
+            
+            // Get selected credentials from checkboxes
+            const globalCredIds = Array.from(document.querySelectorAll('input[name="cred_group_global"]:checked')).map(cb => cb.value);
+            const serverCredIds = Array.from(document.querySelectorAll('input[name="cred_group_server"]:checked')).map(cb => cb.value);
+            const credentials = [...globalCredIds, ...serverCredIds];
+            
+            const data = {
+                name: document.getElementById('credentialGroupName').value,
+                description: document.getElementById('credentialGroupDescription').value,
+                credentials: credentials
+            };
+            
+            try {
+                if (id) {
+                    await api(`/credential-groups/${id}`, 'PUT', data);
+                } else {
+                    await api('/credential-groups', 'POST', data);
+                }
+                closeModal('credentialGroupModal');
+                loadCredentialGroups();
+            } catch (error) {
+                alert('저장 실패: ' + error.message);
+            }
+        });
+
+        async function deleteCredentialGroup(id) {
+            if (!confirm('정말 이 자격 증명 그룹을 삭제하시겠습니까?')) return;
+            try {
+                await api(`/credential-groups/${id}`, 'DELETE');
+                loadCredentialGroups();
+            } catch (error) {
+                alert('삭제 실패: ' + error.message);
+            }
+        }
+
+        // ========== Credential Access ==========
+        let allCredentialAccess = [];
+        let allGlobalCredentials = [];
+
+        async function loadCredentialAccess() {
+            const result = await api('/credential-access');
+            allCredentialAccess = result || [];
+            
+            // Load global credentials for modal
+            allGlobalCredentials = await api('/credentials') || [];
+            
+            const container = document.getElementById('credentialAccessList');
+            
+            if (!allCredentialAccess || allCredentialAccess.length === 0) {
+                container.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-gray-500">자격 증명 접근 규칙이 없습니다.</td></tr>';
+                return;
+            }
+
+            container.innerHTML = allCredentialAccess.map(access => {
+                const userCount = (access.user_ids || []).length + (access.user_group_ids || []).length;
+                const credCount = (access.credential_ids || []).length + (access.global_credential_ids || []).length + (access.credential_group_ids || []).length;
+                
+                const permissions = [];
+                if (access.can_use) permissions.push('사용');
+                if (access.can_view) permissions.push('조회');
+                if (access.can_manage) permissions.push('관리');
+                
+                return `
+                    <tr>
+                        <td class="px-6 py-4 whitespace-nowrap font-medium">${access.name}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">${userCount}개 대상</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">${credCount}개 자격 증명</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            ${permissions.map(p => `<span class="px-2 py-1 text-xs rounded bg-indigo-100 text-indigo-800 mr-1">${p}</span>`).join('')}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 py-1 text-xs rounded ${access.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}">
+                                ${access.is_active ? '활성' : '비활성'}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <button onclick="editCredentialAccess('${access.id}')" class="text-indigo-600 hover:text-indigo-900 mr-3">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteCredentialAccess('${access.id}')" class="text-red-600 hover:text-red-900">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function showAddCredentialAccessModal() {
+            document.getElementById('credentialAccessModalTitle').textContent = '자격 증명 접근 권한 추가';
+            document.getElementById('credentialAccessId').value = '';
+            document.getElementById('credentialAccessName').value = '';
+            document.getElementById('credentialAccessDescription').value = '';
+            document.getElementById('credentialAccessIsActive').checked = true;
+            document.getElementById('credAccessCredentialIds').value = '';
+            document.getElementById('credAccessCanUse').checked = true;
+            document.getElementById('credAccessCanView').checked = true;
+            document.getElementById('credAccessCanManage').checked = false;
+            document.getElementById('credAccessValidFrom').value = '';
+            document.getElementById('credAccessValidUntil').value = '';
+            
+            await populateCredentialAccessSelects([], [], [], []);
+            openModal('credentialAccessModal');
+        }
+
+        async function editCredentialAccess(id) {
+            const access = allCredentialAccess.find(a => a.id === id);
+            if (!access) return;
+            
+            document.getElementById('credentialAccessModalTitle').textContent = '자격 증명 접근 권한 수정';
+            document.getElementById('credentialAccessId').value = access.id;
+            document.getElementById('credentialAccessName').value = access.name;
+            document.getElementById('credentialAccessDescription').value = access.description || '';
+            document.getElementById('credentialAccessIsActive').checked = access.is_active;
+            document.getElementById('credAccessCredentialIds').value = (access.credential_ids || []).join(', ');
+            document.getElementById('credAccessCanUse').checked = access.can_use;
+            document.getElementById('credAccessCanView').checked = access.can_view;
+            document.getElementById('credAccessCanManage').checked = access.can_manage;
+            
+            if (access.valid_from) {
+                const vf = new Date(access.valid_from);
+                document.getElementById('credAccessValidFrom').value = vf.toISOString().slice(0, 16);
+            } else {
+                document.getElementById('credAccessValidFrom').value = '';
+            }
+            if (access.valid_until) {
+                const vu = new Date(access.valid_until);
+                document.getElementById('credAccessValidUntil').value = vu.toISOString().slice(0, 16);
+            } else {
+                document.getElementById('credAccessValidUntil').value = '';
+            }
+            
+            await populateCredentialAccessSelects(
+                access.user_ids || [],
+                access.user_group_ids || [],
+                access.global_credential_ids || [],
+                access.credential_group_ids || []
+            );
+            openModal('credentialAccessModal');
+        }
+
+        async function populateCredentialAccessSelects(selectedUserIds, selectedUserGroupIds, selectedGlobalCredIds, selectedCredGroupIds) {
+            // Load all data if not loaded
+            if (allUsers.length === 0) await loadUsers();
+            if (allUserGroups.length === 0) await loadUserGroups();
+            if (allCredentialGroups.length === 0) await loadCredentialGroups();
+            
+            // Users
+            document.getElementById('credAccessUserIds').innerHTML = allUsers.map(user => 
+                `<option value="${user.id}" ${selectedUserIds.includes(user.id) ? 'selected' : ''}>${user.username}</option>`
+            ).join('');
+            
+            // User Groups
+            document.getElementById('credAccessUserGroupIds').innerHTML = allUserGroups.map(group => 
+                `<option value="${group.id}" ${selectedUserGroupIds.includes(group.id) ? 'selected' : ''}>${group.name}</option>`
+            ).join('');
+            
+            // Global Credentials
+            document.getElementById('credAccessGlobalCredentialIds').innerHTML = allGlobalCredentials.map(cred => 
+                `<option value="${cred.id}" ${selectedGlobalCredIds.includes(cred.id) ? 'selected' : ''}>${cred.name} (${cred.username})</option>`
+            ).join('');
+            
+            // Credential Groups
+            document.getElementById('credAccessCredentialGroupIds').innerHTML = allCredentialGroups.map(group => 
+                `<option value="${group.id}" ${selectedCredGroupIds.includes(group.id) ? 'selected' : ''}>${group.name}</option>`
+            ).join('');
+        }
+
+        document.getElementById('credentialAccessForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('credentialAccessId').value;
+            
+            const userIds = Array.from(document.getElementById('credAccessUserIds').selectedOptions).map(o => o.value);
+            const userGroupIds = Array.from(document.getElementById('credAccessUserGroupIds').selectedOptions).map(o => o.value);
+            const globalCredIds = Array.from(document.getElementById('credAccessGlobalCredentialIds').selectedOptions).map(o => o.value);
+            const credGroupIds = Array.from(document.getElementById('credAccessCredentialGroupIds').selectedOptions).map(o => o.value);
+            const credIdsText = document.getElementById('credAccessCredentialIds').value;
+            const credIds = credIdsText ? credIdsText.split(',').map(s => s.trim()).filter(s => s) : [];
+            
+            if (userIds.length === 0 && userGroupIds.length === 0) {
+                alert('최소 하나의 사용자 또는 사용자 그룹을 선택하세요.');
+                return;
+            }
+            if (credIds.length === 0 && globalCredIds.length === 0 && credGroupIds.length === 0) {
+                alert('최소 하나의 자격 증명을 선택하세요.');
+                return;
+            }
+            
+            const validFrom = document.getElementById('credAccessValidFrom').value;
+            const validUntil = document.getElementById('credAccessValidUntil').value;
+            
+            const data = {
+                name: document.getElementById('credentialAccessName').value,
+                description: document.getElementById('credentialAccessDescription').value,
+                is_active: document.getElementById('credentialAccessIsActive').checked,
+                user_ids: userIds,
+                user_group_ids: userGroupIds,
+                credential_ids: credIds,
+                global_credential_ids: globalCredIds,
+                credential_group_ids: credGroupIds,
+                can_use: document.getElementById('credAccessCanUse').checked,
+                can_view: document.getElementById('credAccessCanView').checked,
+                can_manage: document.getElementById('credAccessCanManage').checked,
+                valid_from: validFrom ? new Date(validFrom).toISOString() : '',
+                valid_until: validUntil ? new Date(validUntil).toISOString() : ''
+            };
+            
+            try {
+                if (id) {
+                    await api(`/credential-access/${id}`, 'PUT', data);
+                } else {
+                    await api('/credential-access', 'POST', data);
+                }
+                closeModal('credentialAccessModal');
+                loadCredentialAccess();
+            } catch (error) {
+                alert('저장 실패: ' + error.message);
+            }
+        });
+
+        async function deleteCredentialAccess(id) {
+            if (!confirm('정말 이 자격 증명 접근 규칙을 삭제하시겠습니까?')) return;
+            try {
+                await api(`/credential-access/${id}`, 'DELETE');
+                loadCredentialAccess();
+            } catch (error) {
+                alert('삭제 실패: ' + error.message);
+            }
+        }
+
+        // Load audit events
+        async function loadAuditEvents() {
+            const events = await api('/audit/events');
+            const container = document.getElementById('auditList');
+            
+            if (!events || events.length === 0) {
+                container.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">감사 로그가 없습니다.</td></tr>';
+                return;
+            }
+
+            container.innerHTML = events.map(event => `
+                <tr>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">${new Date(event.timestamp).toLocaleString()}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${event.event_type}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${event.username}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${event.resource}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded ${event.status === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                            ${event.status}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Modal functions
+        function showAddServerModal() {
+            document.getElementById('addServerModal').classList.remove('hidden');
+            document.getElementById('addServerModal').classList.add('flex');
+        }
+
+        function showConnectModal(targetId) {
+            document.getElementById('connectTargetId').value = targetId;
+            // Reset form
+            document.getElementById('sshUsername').value = '';
+            document.getElementById('sshUsername').required = true; // Restore required
+            document.getElementById('sshPassword').value = '';
+            document.getElementById('sshPrivateKey').value = '';
+            document.getElementById('sshPassphrase').value = '';
+            document.getElementById('saveCredential').checked = false;
+            document.getElementById('savedCredential').value = '';
+            document.getElementById('globalCredential').value = '';
+            document.getElementById('newCredentialSection').classList.remove('hidden'); // Show new credential section
+            document.querySelector('input[name="authType"][value="password"]').checked = true;
+            toggleAuthType('password');
+            
+            // Load global credentials and saved credentials
+            loadGlobalCredentialsForConnect();
+            loadSavedCredentials(targetId);
+            
+            document.getElementById('connectModal').classList.remove('hidden');
+            document.getElementById('connectModal').classList.add('flex');
+        }
+        
+        // Load global credentials for connect modal
+        async function loadGlobalCredentialsForConnect() {
+            const creds = await api('/credentials');
+            const select = document.getElementById('globalCredential');
+            const section = document.getElementById('globalCredentialsSection');
+            
+            select.innerHTML = '<option value="">-- 전역 자격증명 사용 안함 --</option>';
+            
+            if (creds && creds.length > 0) {
+                creds.forEach(cred => {
+                    const option = document.createElement('option');
+                    option.value = cred.id;
+                    option.textContent = `${cred.name} (${cred.username}, ${cred.auth_type === 'key' ? 'SSH 키' : '비밀번호'})`;
+                    option.dataset.username = cred.username;
+                    option.dataset.authType = cred.auth_type;
+                    select.appendChild(option);
+                });
+                section.classList.remove('hidden');
+            } else {
+                section.classList.add('hidden');
+            }
+        }
+        
+        // Select global credential
+        function selectGlobalCredential() {
+            const select = document.getElementById('globalCredential');
+            const credId = select.value;
+            const newCredSection = document.getElementById('newCredentialSection');
+            const savedCredSection = document.getElementById('savedCredentialsSection');
+            const savedCredSelect = document.getElementById('savedCredential');
+            const sshUsername = document.getElementById('sshUsername');
+            
+            if (credId) {
+                // Using global credential - hide other sections
+                newCredSection.classList.add('hidden');
+                savedCredSelect.value = ''; // Reset saved credential selection
+                sshUsername.required = false;
+            } else {
+                // Not using global credential - show new credential section
+                newCredSection.classList.remove('hidden');
+                sshUsername.required = true;
+            }
+        }
+        
+        // Load saved credentials for connect modal
+        async function loadSavedCredentials(targetId) {
+            const creds = await api(`/servers/${targetId}/credentials`);
+            const select = document.getElementById('savedCredential');
+            const section = document.getElementById('savedCredentialsSection');
+            
+            select.innerHTML = '<option value="">-- 새 자격증명 입력 --</option>';
+            
+            if (creds && creds.length > 0) {
+                creds.forEach(cred => {
+                    const option = document.createElement('option');
+                    option.value = cred.id;
+                    option.textContent = `${cred.username} (${cred.auth_type === 'key' ? 'SSH 키' : '비밀번호'})`;
+                    option.dataset.username = cred.username;
+                    option.dataset.authType = cred.auth_type;
+                    select.appendChild(option);
+                });
+                section.classList.remove('hidden');
+            } else {
+                section.classList.add('hidden');
+            }
+        }
+        
+        // Select saved credential
+        async function selectSavedCredential() {
+            const select = document.getElementById('savedCredential');
+            const credId = select.value;
+            const newCredSection = document.getElementById('newCredentialSection');
+            const sshUsername = document.getElementById('sshUsername');
+            const globalCredSelect = document.getElementById('globalCredential');
+            
+            if (!credId) {
+                // Show new credential form (only if global credential not selected)
+                if (!globalCredSelect.value) {
+                    newCredSection.classList.remove('hidden');
+                    sshUsername.required = true;
+                }
+                sshUsername.value = '';
+                document.getElementById('sshPassword').value = '';
+                document.getElementById('sshPrivateKey').value = '';
+                return;
+            }
+            
+            // Using saved credential - reset global and hide new credential
+            globalCredSelect.value = '';
+            // Hide new credential section when using saved
+            newCredSection.classList.add('hidden');
+            sshUsername.required = false; // Remove required when using saved credential
+        }
+        
+        // Show credentials modal
+        async function showCredentialsModal(targetId, serverName) {
+            document.getElementById('credTargetId').value = targetId;
+            document.getElementById('credServerName').textContent = serverName;
+            
+            await loadCredentialsList(targetId);
+            
+            document.getElementById('credentialsModal').classList.remove('hidden');
+            document.getElementById('credentialsModal').classList.add('flex');
+        }
+        
+        // Load credentials list
+        async function loadCredentialsList(targetId) {
+            const creds = await api(`/servers/${targetId}/credentials`);
+            const container = document.getElementById('credentialsList');
+            
+            if (!creds || creds.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-4">저장된 자격증명이 없습니다.</p>';
+                return;
+            }
+            
+            container.innerHTML = creds.map(cred => `
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div class="flex items-center">
+                        <i class="fas ${cred.auth_type === 'key' ? 'fa-key' : 'fa-lock'} text-gray-400 mr-3"></i>
+                        <div>
+                            <div class="font-medium text-gray-800">${cred.username}</div>
+                            <div class="text-xs text-gray-500">${cred.auth_type === 'key' ? 'SSH 키 인증' : '비밀번호 인증'}</div>
+                        </div>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="quickConnect('${targetId}', '${cred.id}')" class="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700">
+                            <i class="fas fa-terminal mr-1"></i>연결
+                        </button>
+                        <button onclick="deleteCredential('${targetId}', '${cred.id}')" class="px-2 py-1 text-red-600 hover:bg-red-50 rounded">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // Quick connect with saved credential
+        async function quickConnect(targetId, credId) {
+            const requestData = {
+                target_id: targetId,
+                credential_id: credId,
+            };
+            
+            const result = await api('/sessions', 'POST', requestData);
+            
+            if (result && result.error) {
+                alert('연결 실패: ' + result.error);
+                return;
+            }
+            
+            closeModal('credentialsModal');
+            if (result && result.id) {
+                window.open(`/terminal/${result.id}`, '_blank');
+            }
+        }
+        
+        // Delete credential
+        async function deleteCredential(targetId, credId) {
+            if (!confirm('이 자격증명을 삭제하시겠습니까?')) return;
+            
+            await api(`/servers/${targetId}/credentials/${credId}`, 'DELETE');
+            await loadCredentialsList(targetId);
+        }
+        
+        // Show add credential form
+        function showAddCredentialForm() {
+            document.getElementById('addCredentialForm').classList.remove('hidden');
+            document.getElementById('addCredBtn').classList.add('hidden');
+            document.getElementById('newCredUsername').value = '';
+            document.getElementById('newCredPassword').value = '';
+            document.getElementById('newCredPrivateKey').value = '';
+            document.getElementById('newCredAuthType').value = 'password';
+            toggleNewCredAuthType();
+        }
+        
+        function hideAddCredentialForm() {
+            document.getElementById('addCredentialForm').classList.add('hidden');
+            document.getElementById('addCredBtn').classList.remove('hidden');
+        }
+        
+        function toggleNewCredAuthType() {
+            const authType = document.getElementById('newCredAuthType').value;
+            document.getElementById('newCredPasswordSection').classList.toggle('hidden', authType === 'key');
+            document.getElementById('newCredKeySection').classList.toggle('hidden', authType === 'password');
+        }
+        
+        function loadNewCredKeyFile(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('newCredPrivateKey').value = e.target.result;
+                };
+                reader.readAsText(file);
+            }
+        }
+        
+        async function saveNewCredential() {
+            const targetId = document.getElementById('credTargetId').value;
+            const authType = document.getElementById('newCredAuthType').value;
+            
+            const data = {
+                target_id: targetId,
+                username: document.getElementById('newCredUsername').value,
+                auth_type: authType,
+            };
+            
+            if (authType === 'password') {
+                data.password = document.getElementById('newCredPassword').value;
+            } else {
+                data.private_key = document.getElementById('newCredPrivateKey').value;
+            }
+            
+            if (!data.username) {
+                alert('사용자명을 입력하세요.');
+                return;
+            }
+            
+            const result = await api(`/servers/${targetId}/credentials`, 'POST', data);
+            if (result && result.error) {
+                alert('저장 실패: ' + result.error);
+                return;
+            }
+            
+            hideAddCredentialForm();
+            await loadCredentialsList(targetId);
+        }
+
+        async function showAddUserModal() {
+            // Load roles for selection
+            if (allRoles.length === 0) {
+                const result = await api('/roles');
+                allRoles = result?.roles || [];
+            }
+            
+            const container = document.getElementById('newUserRolesCheckboxes');
+            container.innerHTML = allRoles.map(role => `
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" value="${role.name}" ${role.name === 'user' ? 'checked' : ''} class="rounded text-indigo-600">
+                    <span class="text-sm font-medium">${role.name}</span>
+                    <span class="text-xs text-gray-500">- ${role.description || '설명 없음'}</span>
+                </label>
+            `).join('');
+            
+            // Reset form
+            document.getElementById('newUsername').value = '';
+            document.getElementById('newEmail').value = '';
+            document.getElementById('newPassword').value = '';
+            
+            document.getElementById('addUserModal').classList.remove('hidden');
+            document.getElementById('addUserModal').classList.add('flex');
+        }
+
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+            document.getElementById(modalId).classList.add('flex');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+            document.getElementById(modalId).classList.remove('flex');
+        }
+
+        // Toggle auth type UI
+        function toggleAuthType(type) {
+            const passwordSection = document.getElementById('passwordAuthSection');
+            const keySection = document.getElementById('keyAuthSection');
+            
+            if (type === 'password') {
+                passwordSection.classList.remove('hidden');
+                keySection.classList.add('hidden');
+            } else {
+                passwordSection.classList.add('hidden');
+                keySection.classList.remove('hidden');
+            }
+        }
+
+        // Load SSH key from file
+        function loadKeyFile(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('sshPrivateKey').value = e.target.result;
+                };
+                reader.readAsText(file);
+            }
+        }
+
+        // Form handlers
+        document.getElementById('addServerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await api('/servers', 'POST', {
+                name: document.getElementById('serverName').value,
+                hostname: document.getElementById('serverHostname').value,
+                port: parseInt(document.getElementById('serverPort').value) || 22,
+                description: document.getElementById('serverDescription').value,
+            });
+            closeModal('addServerModal');
+            loadServers();
+        });
+
+        document.getElementById('connectForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const targetId = document.getElementById('connectTargetId').value;
+            const savedCredId = document.getElementById('savedCredential').value;
+            const globalCredId = document.getElementById('globalCredential').value;
+            
+            let requestData;
+            
+            // Check if using global credential
+            if (globalCredId) {
+                // Use global_credential_id
+                requestData = {
+                    target_id: targetId,
+                    global_credential_id: globalCredId,
+                };
+            } else if (savedCredId) {
+                // Use credential_id - server will load the credential
+                requestData = {
+                    target_id: targetId,
+                    credential_id: savedCredId,
+                };
+            } else {
+                // Using new credentials
+                const authType = document.querySelector('input[name="authType"]:checked').value;
+                requestData = {
+                    target_id: targetId,
+                    ssh_username: document.getElementById('sshUsername').value,
+                    auth_type: authType,
+                };
+                
+                if (authType === 'password') {
+                    requestData.ssh_password = document.getElementById('sshPassword').value;
+                    if (!requestData.ssh_password) {
+                        alert('비밀번호를 입력해주세요.');
+                        return;
+                    }
+                } else {
+                    requestData.private_key = document.getElementById('sshPrivateKey').value;
+                    requestData.passphrase = document.getElementById('sshPassphrase').value;
+                    if (!requestData.private_key) {
+                        alert('SSH 개인 키를 입력해주세요.');
+                        return;
+                    }
+                }
+                
+                // Save credential if checkbox is checked
+                if (document.getElementById('saveCredential').checked) {
+                    const credData = {
+                        target_id: targetId,
+                        username: requestData.ssh_username,
+                        auth_type: authType,
+                    };
+                    if (authType === 'password') {
+                        credData.password = requestData.ssh_password;
+                    } else {
+                        credData.private_key = requestData.private_key;
+                    }
+                    await api(`/servers/${targetId}/credentials`, 'POST', credData);
+                }
+            }
+            
+            const result = await api('/sessions', 'POST', requestData);
+            
+            if (result && result.error) {
+                alert('연결 실패: ' + result.error);
+                return;
+            }
+            
+            closeModal('connectModal');
+            if (result && result.id) {
+                window.open(`/terminal/${result.id}`, '_blank');
+            }
+        });
+
+        document.getElementById('addUserForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // Collect selected roles
+            const checkboxes = document.querySelectorAll('#newUserRolesCheckboxes input[type="checkbox"]:checked');
+            const selectedRoles = Array.from(checkboxes).map(cb => cb.value);
+            
+            if (selectedRoles.length === 0) {
+                alert('최소 하나의 역할을 선택해주세요.');
+                return;
+            }
+            
+            await api('/users', 'POST', {
+                username: document.getElementById('newUsername').value,
+                email: document.getElementById('newEmail').value,
+                password: document.getElementById('newPassword').value,
+                roles: selectedRoles,
+            });
+            closeModal('addUserModal');
+            loadUsers();
+        });
+
+        // Actions
+        async function testConnection(serverId) {
+            const result = await api(`/servers/${serverId}/test`, 'POST');
+            if (result.success) {
+                alert('연결 성공!');
+            } else {
+                alert('연결 실패: ' + result.error);
+            }
+        }
+
+        async function deleteServer(serverId) {
+            if (confirm('정말로 이 서버를 삭제하시겠습니까?')) {
+                await api(`/servers/${serverId}`, 'DELETE');
+                loadServers();
+            }
+        }
+
+        function openTerminal(sessionId) {
+            window.open(`/terminal/${sessionId}`, '_blank');
+        }
+
+        async function terminateSession(sessionId) {
+            if (confirm('정말로 이 세션을 종료하시겠습니까?')) {
+                await api(`/sessions/${sessionId}`, 'DELETE');
+                loadSessions();
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/login';
+        }
+
+        // ===== Global Credentials Functions =====
+        
+        async function loadGlobalCredentials() {
+            const creds = await api('/credentials');
+            const tbody = document.getElementById('globalCredentialsList');
+            
+            if (!creds || creds.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">등록된 전역 자격증명이 없습니다.</td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = creds.map(cred => `
+                <tr>
+                    <td class="px-6 py-4 whitespace-nowrap font-medium">${cred.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${cred.username}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded ${cred.auth_type === 'key' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">
+                            ${cred.auth_type === 'key' ? 'SSH 키' : '비밀번호'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-gray-500">${cred.description || '-'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${new Date(cred.created_at).toLocaleDateString('ko-KR')}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button onclick="deleteGlobalCredential('${cred.id}')" class="text-red-600 hover:text-red-800">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        // ===== Recordings Functions =====
+        
+        async function loadRecordings() {
+            const recordings = await api('/recordings');
+            const tbody = document.getElementById('recordingsList');
+            
+            if (!recordings || recordings.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">녹화된 세션이 없습니다.</td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = recordings.map(rec => `
+                <tr>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="font-medium">${rec.target_name}</div>
+                        <div class="text-sm text-gray-500">${rec.target_host}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">${rec.username}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">${new Date(rec.started_at).toLocaleString('ko-KR')}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${formatDuration(rec.duration)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded ${rec.status === 'completed' ? 'bg-green-100 text-green-800' : rec.status === 'recording' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}">
+                            ${rec.status === 'completed' ? '완료' : rec.status === 'recording' ? '녹화 중' : '실패'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap space-x-2">
+                        ${rec.status === 'completed' ? `
+                            <button onclick="playRecording('${rec.id}')" class="text-indigo-600 hover:text-indigo-800" title="재생">
+                                <i class="fas fa-play-circle"></i>
+                            </button>
+                        ` : ''}
+                        <button onclick="deleteRecording('${rec.id}')" class="text-red-600 hover:text-red-800" title="삭제">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        function formatDuration(seconds) {
+            if (!seconds) return '-';
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        function playRecording(recordingId) {
+            window.open(`/playback/${recordingId}`, '_blank');
+        }
+        
+        async function deleteRecording(recordingId) {
+            if (confirm('정말로 이 녹화를 삭제하시겠습니까?')) {
+                const result = await api(`/recordings/${recordingId}`, 'DELETE');
+                if (result && result.error) {
+                    alert('삭제 실패: ' + result.error);
+                    return;
+                }
+                loadRecordings();
+            }
+        }
+        
+        function showAddGlobalCredentialModal() {
+            // Reset form
+            document.getElementById('globalCredName').value = '';
+            document.getElementById('globalCredUsername').value = '';
+            document.getElementById('globalCredAuthType').value = 'password';
+            document.getElementById('globalCredPassword').value = '';
+            document.getElementById('globalCredPrivateKey').value = '';
+            document.getElementById('globalCredDescription').value = '';
+            toggleGlobalCredAuthType();
+            
+            document.getElementById('addGlobalCredentialModal').classList.remove('hidden');
+            document.getElementById('addGlobalCredentialModal').classList.add('flex');
+        }
+        
+        function toggleGlobalCredAuthType() {
+            const authType = document.getElementById('globalCredAuthType').value;
+            const passwordSection = document.getElementById('globalCredPasswordSection');
+            const keySection = document.getElementById('globalCredKeySection');
+            
+            if (authType === 'password') {
+                passwordSection.classList.remove('hidden');
+                keySection.classList.add('hidden');
+            } else {
+                passwordSection.classList.add('hidden');
+                keySection.classList.remove('hidden');
+            }
+        }
+        
+        function loadGlobalCredKeyFile(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('globalCredPrivateKey').value = e.target.result;
+                };
+                reader.readAsText(file);
+            }
+        }
+        
+        document.getElementById('addGlobalCredentialForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const authType = document.getElementById('globalCredAuthType').value;
+            const data = {
+                name: document.getElementById('globalCredName').value,
+                username: document.getElementById('globalCredUsername').value,
+                auth_type: authType,
+                description: document.getElementById('globalCredDescription').value,
+            };
+            
+            if (authType === 'password') {
+                data.password = document.getElementById('globalCredPassword').value;
+                if (!data.password) {
+                    alert('비밀번호를 입력해주세요.');
+                    return;
+                }
+            } else {
+                data.private_key = document.getElementById('globalCredPrivateKey').value;
+                if (!data.private_key) {
+                    alert('SSH 개인 키를 입력해주세요.');
+                    return;
+                }
+            }
+            
+            const result = await api('/credentials', 'POST', data);
+            if (result && result.error) {
+                alert('저장 실패: ' + result.error);
+                return;
+            }
+            
+            closeModal('addGlobalCredentialModal');
+            loadGlobalCredentials();
+        });
+        
+        async function deleteGlobalCredential(credId) {
+            if (confirm('정말로 이 전역 자격증명을 삭제하시겠습니까?')) {
+                const result = await api(`/credentials/${credId}`, 'DELETE');
+                if (result && result.error) {
+                    alert('삭제 실패: ' + result.error);
+                    return;
+                }
+                loadGlobalCredentials();
+            }
+        }
+
+        // Initial load - load permissions first, then show default section
+        async function initializePage() {
+            await loadUserPermissions();
+            showSection('servers');
+        }
+        
+        initializePage();
+    </script>
+</body>
+</html>

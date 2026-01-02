@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ .title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.1.0/css/xterm.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        #terminal {
+            height: calc(100vh - 160px);
+            padding: 10px;
+            background-color: #1e1e1e;
+        }
+        .playback-controls {
+            background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+        }
+        .speed-btn.active {
+            background-color: #4f46e5;
+            color: white;
+        }
+        .progress-bar {
+            height: 8px;
+            background-color: #374151;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4f46e5 0%, #7c3aed 100%);
+            border-radius: 4px;
+            transition: width 0.1s linear;
+        }
+    </style>
+</head>
+<body class="bg-gray-900">
+    <!-- Header -->
+    <header class="bg-gray-800 text-white px-6 py-3 flex items-center justify-between">
+        <div class="flex items-center space-x-4">
+            <a href="/dashboard" class="text-gray-400 hover:text-white">
+                <i class="fas fa-arrow-left mr-2"></i>대시보드로 돌아가기
+            </a>
+            <span class="text-gray-500">|</span>
+            <h1 class="text-lg font-semibold">
+                <i class="fas fa-play-circle mr-2 text-indigo-400"></i>세션 재생
+            </h1>
+        </div>
+        <div id="recordingInfo" class="text-sm text-gray-400">
+            Loading...
+        </div>
+    </header>
+
+    <!-- Playback Controls -->
+    <div class="playback-controls px-6 py-4">
+        <div class="flex items-center space-x-6">
+            <!-- Play/Pause Button -->
+            <button id="playPauseBtn" onclick="togglePlayPause()" class="w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center transition">
+                <i class="fas fa-play text-lg" id="playPauseIcon"></i>
+            </button>
+
+            <!-- Time Display -->
+            <div class="text-white font-mono">
+                <span id="currentTime">00:00</span>
+                <span class="text-gray-500 mx-1">/</span>
+                <span id="totalTime">00:00</span>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="flex-1 progress-bar" onclick="seekTo(event)">
+                <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+            </div>
+
+            <!-- Speed Controls -->
+            <div class="flex items-center space-x-2">
+                <span class="text-gray-400 text-sm">속도:</span>
+                <button onclick="setSpeed(0.5)" class="speed-btn px-2 py-1 text-xs rounded bg-gray-700 text-gray-300 hover:bg-gray-600">0.5x</button>
+                <button onclick="setSpeed(1)" class="speed-btn active px-2 py-1 text-xs rounded bg-gray-700 text-gray-300 hover:bg-gray-600" id="speed1">1x</button>
+                <button onclick="setSpeed(2)" class="speed-btn px-2 py-1 text-xs rounded bg-gray-700 text-gray-300 hover:bg-gray-600">2x</button>
+                <button onclick="setSpeed(4)" class="speed-btn px-2 py-1 text-xs rounded bg-gray-700 text-gray-300 hover:bg-gray-600">4x</button>
+            </div>
+
+            <!-- Skip Controls -->
+            <div class="flex items-center space-x-2">
+                <button onclick="skipBackward()" class="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded transition">
+                    <i class="fas fa-backward"></i> 10s
+                </button>
+                <button onclick="skipForward()" class="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded transition">
+                    10s <i class="fas fa-forward"></i>
+                </button>
+            </div>
+
+            <!-- Restart Button -->
+            <button onclick="restart()" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded transition">
+                <i class="fas fa-redo mr-1"></i> 처음부터
+            </button>
+        </div>
+    </div>
+
+    <!-- Terminal Container -->
+    <div id="terminal"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xterm@5.1.0/lib/xterm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.7.0/lib/xterm-addon-fit.min.js"></script>
+    <script>
+        const recordingId = '{{ .recordingId }}';
+        const token = localStorage.getItem('token');
+        
+        let terminal;
+        let events = [];
+        let recording = null;
+        let currentEventIndex = 0;
+        let isPlaying = false;
+        let playbackSpeed = 1;
+        let startTime = 0;
+        let pausedAt = 0;
+        let animationFrameId = null;
+        
+        // Initialize terminal
+        function initTerminal() {
+            terminal = new Terminal({
+                cursorBlink: false,
+                fontSize: 14,
+                fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+                theme: {
+                    background: '#1e1e1e',
+                    foreground: '#d4d4d4',
+                    cursor: '#d4d4d4',
+                    cursorAccent: '#1e1e1e',
+                    selection: 'rgba(255, 255, 255, 0.3)',
+                    black: '#000000',
+                    red: '#cd3131',
+                    green: '#0dbc79',
+                    yellow: '#e5e510',
+                    blue: '#2472c8',
+                    magenta: '#bc3fbc',
+                    cyan: '#11a8cd',
+                    white: '#e5e5e5',
+                    brightBlack: '#666666',
+                    brightRed: '#f14c4c',
+                    brightGreen: '#23d18b',
+                    brightYellow: '#f5f543',
+                    brightBlue: '#3b8eea',
+                    brightMagenta: '#d670d6',
+                    brightCyan: '#29b8db',
+                    brightWhite: '#e5e5e5'
+                }
+            });
+            
+            const fitAddon = new FitAddon.FitAddon();
+            terminal.loadAddon(fitAddon);
+            terminal.open(document.getElementById('terminal'));
+            fitAddon.fit();
+            
+            window.addEventListener('resize', () => fitAddon.fit());
+            
+            terminal.writeln('\x1b[33m세션 레코딩을 불러오는 중...\x1b[0m');
+        }
+        
+        // Load recording data
+        async function loadRecording() {
+            try {
+                // Load recording metadata
+                const recordingRes = await fetch(`/api/v1/recordings/${recordingId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (!recordingRes.ok) {
+                    throw new Error('Recording not found');
+                }
+                
+                recording = await recordingRes.json();
+                
+                // Load events
+                const eventsRes = await fetch(`/api/v1/recordings/${recordingId}/events`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (!eventsRes.ok) {
+                    throw new Error('Failed to load events');
+                }
+                
+                events = await eventsRes.json();
+                
+                // Update UI
+                updateRecordingInfo();
+                
+                terminal.clear();
+                terminal.writeln('\x1b[32m레코딩 로드 완료! 재생 버튼을 눌러 시작하세요.\x1b[0m');
+                terminal.writeln('');
+                terminal.writeln(`\x1b[36m대상 서버: ${recording.target_name} (${recording.target_host})\x1b[0m`);
+                terminal.writeln(`\x1b[36m사용자: ${recording.username}\x1b[0m`);
+                terminal.writeln(`\x1b[36m시작 시간: ${new Date(recording.started_at).toLocaleString('ko-KR')}\x1b[0m`);
+                terminal.writeln(`\x1b[36m총 이벤트: ${events.length}개\x1b[0m`);
+                terminal.writeln('');
+                
+            } catch (error) {
+                console.error('Failed to load recording:', error);
+                terminal.writeln(`\x1b[31m오류: ${error.message}\x1b[0m`);
+            }
+        }
+        
+        // Update recording info display
+        function updateRecordingInfo() {
+            if (!recording) return;
+            
+            const duration = formatTime(recording.duration * 1000);
+            const date = new Date(recording.started_at).toLocaleString('ko-KR');
+            
+            document.getElementById('recordingInfo').innerHTML = `
+                <span class="mr-4"><i class="fas fa-server mr-1"></i>${recording.target_name}</span>
+                <span class="mr-4"><i class="fas fa-user mr-1"></i>${recording.username}</span>
+                <span><i class="fas fa-calendar mr-1"></i>${date}</span>
+            `;
+            
+            document.getElementById('totalTime').textContent = formatTime(recording.duration * 1000);
+        }
+        
+        // Format time as MM:SS
+        function formatTime(ms) {
+            const seconds = Math.floor(ms / 1000);
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        // Toggle play/pause
+        function togglePlayPause() {
+            if (isPlaying) {
+                pause();
+            } else {
+                play();
+            }
+        }
+        
+        // Start playback
+        function play() {
+            if (events.length === 0) return;
+            
+            isPlaying = true;
+            document.getElementById('playPauseIcon').className = 'fas fa-pause text-lg';
+            
+            if (currentEventIndex === 0) {
+                terminal.clear();
+                startTime = performance.now();
+            } else {
+                startTime = performance.now() - pausedAt;
+            }
+            
+            playbackLoop();
+        }
+        
+        // Pause playback
+        function pause() {
+            isPlaying = false;
+            document.getElementById('playPauseIcon').className = 'fas fa-play text-lg';
+            pausedAt = performance.now() - startTime;
+            
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+        }
+        
+        // Main playback loop
+        function playbackLoop() {
+            if (!isPlaying) return;
+            
+            const elapsed = (performance.now() - startTime) * playbackSpeed;
+            
+            // Process events up to current time
+            while (currentEventIndex < events.length) {
+                const event = events[currentEventIndex];
+                
+                if (event.timestamp > elapsed) {
+                    break;
+                }
+                
+                processEvent(event);
+                currentEventIndex++;
+            }
+            
+            // Update progress
+            updateProgress(elapsed);
+            
+            // Check if playback is complete
+            if (currentEventIndex >= events.length) {
+                pause();
+                return;
+            }
+            
+            animationFrameId = requestAnimationFrame(playbackLoop);
+        }
+        
+        // Process a single event
+        function processEvent(event) {
+            switch (event.type) {
+                case 'output':
+                    terminal.write(event.data);
+                    break;
+                case 'input':
+                    // Input events are typically not shown in playback
+                    // but you could highlight them if desired
+                    break;
+                case 'resize':
+                    if (event.cols > 0 && event.rows > 0) {
+                        terminal.resize(event.cols, event.rows);
+                    }
+                    break;
+            }
+        }
+        
+        // Update progress bar and time display
+        function updateProgress(elapsed) {
+            if (!recording) return;
+            
+            const totalMs = recording.duration * 1000;
+            const progress = Math.min(elapsed / totalMs * 100, 100);
+            
+            document.getElementById('progressFill').style.width = `${progress}%`;
+            document.getElementById('currentTime').textContent = formatTime(elapsed);
+        }
+        
+        // Seek to position
+        function seekTo(event) {
+            if (!recording) return;
+            
+            const progressBar = event.currentTarget;
+            const rect = progressBar.getBoundingClientRect();
+            const clickX = event.clientX - rect.left;
+            const percentage = clickX / rect.width;
+            const targetTime = recording.duration * 1000 * percentage;
+            
+            // Reset and replay up to target time
+            terminal.clear();
+            currentEventIndex = 0;
+            
+            // Fast-forward to target time
+            for (let i = 0; i < events.length; i++) {
+                if (events[i].timestamp > targetTime) {
+                    break;
+                }
+                processEvent(events[i]);
+                currentEventIndex = i + 1;
+            }
+            
+            pausedAt = targetTime;
+            updateProgress(targetTime);
+            
+            if (isPlaying) {
+                startTime = performance.now() - targetTime / playbackSpeed;
+            }
+        }
+        
+        // Set playback speed
+        function setSpeed(speed) {
+            playbackSpeed = speed;
+            
+            // Update speed button states
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // Adjust timing if playing
+            if (isPlaying) {
+                const elapsed = (performance.now() - startTime) * (playbackSpeed / speed);
+                startTime = performance.now() - elapsed / playbackSpeed;
+            }
+        }
+        
+        // Skip backward 10 seconds
+        function skipBackward() {
+            if (!recording) return;
+            
+            const currentMs = isPlaying ? 
+                (performance.now() - startTime) * playbackSpeed : 
+                pausedAt;
+            
+            const targetTime = Math.max(0, currentMs - 10000);
+            seekToTime(targetTime);
+        }
+        
+        // Skip forward 10 seconds
+        function skipForward() {
+            if (!recording) return;
+            
+            const currentMs = isPlaying ? 
+                (performance.now() - startTime) * playbackSpeed : 
+                pausedAt;
+            
+            const targetTime = Math.min(recording.duration * 1000, currentMs + 10000);
+            seekToTime(targetTime);
+        }
+        
+        // Seek to specific time
+        function seekToTime(targetTime) {
+            terminal.clear();
+            currentEventIndex = 0;
+            
+            for (let i = 0; i < events.length; i++) {
+                if (events[i].timestamp > targetTime) {
+                    break;
+                }
+                processEvent(events[i]);
+                currentEventIndex = i + 1;
+            }
+            
+            pausedAt = targetTime;
+            updateProgress(targetTime);
+            
+            if (isPlaying) {
+                startTime = performance.now() - targetTime / playbackSpeed;
+            }
+        }
+        
+        // Restart playback
+        function restart() {
+            pause();
+            terminal.clear();
+            currentEventIndex = 0;
+            pausedAt = 0;
+            updateProgress(0);
+        }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!token) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            initTerminal();
+            loadRecording();
+        });
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            switch (e.code) {
+                case 'Space':
+                    e.preventDefault();
+                    togglePlayPause();
+                    break;
+                case 'ArrowLeft':
+                    skipBackward();
+                    break;
+                case 'ArrowRight':
+                    skipForward();
+                    break;
+                case 'Home':
+                    restart();
+                    break;
+            }
+        });
+    </script>
+</body>
+</html>
